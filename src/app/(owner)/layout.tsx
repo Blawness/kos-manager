@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -14,6 +15,10 @@ import { auth } from "@/lib/auth";
  * to their portal). Establishes the shared owner chrome — a hairline sidebar +
  * topbar — that every owner feature phase renders inside.
  */
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
+
 export default async function OwnerLayout({
   children,
 }: {
