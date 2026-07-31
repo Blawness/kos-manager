@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   date,
   index,
@@ -53,8 +54,107 @@ const timestamps = {
     .defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
-    .defaultNow(),
+    .defaultNow()
+    .$onUpdate(() => new Date()),
 };
+
+// ---------------------------------------------------------------------------
+// Better Auth tables (user / session / account / verification)
+//
+// Field (JS property) names MUST match Better Auth's expected field names so
+// the Drizzle adapter can map them; the SQL column names may stay snake_case.
+// IDs are text (not uuid) because Better Auth generates its own string IDs.
+// ---------------------------------------------------------------------------
+
+export const userRoleEnum = pgEnum("user_role", ["owner", "tenant"]);
+
+export const user = pgTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  // Role is set server-side only (never from client input). See src/lib/auth.ts.
+  role: userRoleEnum("role").notNull().default("owner"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const session = pgTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    token: text("token").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("session_user_id_idx").on(t.userId)],
+);
+
+export const account = pgTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at", {
+      withTimezone: true,
+    }),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", {
+      withTimezone: true,
+    }),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("account_user_id_idx").on(t.userId)],
+);
+
+export const verification = pgTable(
+  "verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("verification_identifier_idx").on(t.identifier)],
+);
 
 // ---------------------------------------------------------------------------
 // Tables
@@ -63,8 +163,9 @@ const timestamps = {
 export const organization = pgTable("organization", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
-  // FK to the Better Auth user table lands in Phase 2; plain text for now.
-  ownerUserId: text("owner_user_id").notNull(),
+  ownerUserId: text("owner_user_id")
+    .notNull()
+    .references(() => user.id),
   waTemplate: text("wa_template"),
   paymentInstructions: text("payment_instructions"),
   ...timestamps,
@@ -112,7 +213,7 @@ export const tenant = pgTable(
       .notNull()
       .references(() => organization.id),
     // Linked to a Better Auth user once the invitation is accepted.
-    userId: text("user_id"),
+    userId: text("user_id").references(() => user.id),
     fullName: text("full_name").notNull(),
     phone: text("phone").notNull(), // E.164, e.g. +62812xxxxxxx
     email: text("email"),
@@ -214,8 +315,10 @@ export const payment = pgTable(
     proofFileUrl: text("proof_file_url"),
     status: paymentStatusEnum("status").notNull().default("pending"),
     rejectionReason: text("rejection_reason"),
-    recordedByUserId: text("recorded_by_user_id").notNull(),
-    confirmedByUserId: text("confirmed_by_user_id"),
+    recordedByUserId: text("recorded_by_user_id")
+      .notNull()
+      .references(() => user.id),
+    confirmedByUserId: text("confirmed_by_user_id").references(() => user.id),
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
     ...timestamps,
   },
@@ -248,16 +351,43 @@ export const invitation = pgTable(
 // Relations
 // ---------------------------------------------------------------------------
 
-export const organizationRelations = relations(organization, ({ many }) => ({
-  properties: many(property),
-  rooms: many(room),
-  tenants: many(tenant),
-  tenancies: many(tenancy),
-  invoices: many(invoice),
-  invoiceItems: many(invoiceItem),
-  payments: many(payment),
-  invitations: many(invitation),
+export const userRelations = relations(user, ({ many }) => ({
+  ownedOrganizations: many(organization),
+  sessions: many(session),
+  accounts: many(account),
 }));
+
+export const sessionRelations = relations(session, ({ one }) => ({
+  user: one(user, {
+    fields: [session.userId],
+    references: [user.id],
+  }),
+}));
+
+export const accountRelations = relations(account, ({ one }) => ({
+  user: one(user, {
+    fields: [account.userId],
+    references: [user.id],
+  }),
+}));
+
+export const organizationRelations = relations(
+  organization,
+  ({ one, many }) => ({
+    owner: one(user, {
+      fields: [organization.ownerUserId],
+      references: [user.id],
+    }),
+    properties: many(property),
+    rooms: many(room),
+    tenants: many(tenant),
+    tenancies: many(tenancy),
+    invoices: many(invoice),
+    invoiceItems: many(invoiceItem),
+    payments: many(payment),
+    invitations: many(invitation),
+  }),
+);
 
 export const propertyRelations = relations(property, ({ one, many }) => ({
   organization: one(organization, {
@@ -353,6 +483,19 @@ export const invitationRelations = relations(invitation, ({ one }) => ({
 // ---------------------------------------------------------------------------
 // Type inference exports
 // ---------------------------------------------------------------------------
+
+export type User = typeof user.$inferSelect;
+export type NewUser = typeof user.$inferInsert;
+export type UserRole = User["role"];
+
+export type Session = typeof session.$inferSelect;
+export type NewSession = typeof session.$inferInsert;
+
+export type Account = typeof account.$inferSelect;
+export type NewAccount = typeof account.$inferInsert;
+
+export type Verification = typeof verification.$inferSelect;
+export type NewVerification = typeof verification.$inferInsert;
 
 export type Organization = typeof organization.$inferSelect;
 export type NewOrganization = typeof organization.$inferInsert;

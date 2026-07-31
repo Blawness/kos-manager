@@ -8,10 +8,15 @@
  *
  * Dates are computed relative to "today" in Asia/Jakarta (UTC+7, no DST).
  */
+
+import { randomUUID } from "node:crypto";
+import { hashPassword } from "better-auth/crypto";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
 import {
+  account,
   invitation,
   invoice,
   invoiceItem,
@@ -21,6 +26,7 @@ import {
   room,
   tenancy,
   tenant,
+  user,
 } from "./schema";
 
 const DATABASE_URL = process.env.DATABASE_URL;
@@ -31,7 +37,10 @@ if (!DATABASE_URL) {
 const pool = new Pool({ connectionString: DATABASE_URL });
 const db = drizzle(pool, { schema });
 
-const SEED_OWNER_USER_ID = "seed-owner-user";
+// Dev owner credentials (Better Auth). Use these to sign in locally.
+const DEV_OWNER_EMAIL = "owner@dev.local";
+const DEV_OWNER_PASSWORD = "password123";
+const DEV_OWNER_NAME = "Ibu Sari Berkah";
 
 // ---------------------------------------------------------------------------
 // Date helpers (Asia/Jakarta = UTC+7, no DST)
@@ -111,7 +120,9 @@ async function seed() {
 
   console.log(`Seeding kos_manager_dev (today in Asia/Jakarta: ${todayIso})`);
 
-  await db.transaction(async (tx) => {
+  const ownerPasswordHash = await hashPassword(DEV_OWNER_PASSWORD);
+
+  const ownerUserId = await db.transaction(async (tx) => {
     // Clear existing seed data (children first, FK-safe order).
     await tx.delete(payment);
     await tx.delete(invoiceItem);
@@ -123,12 +134,30 @@ async function seed() {
     await tx.delete(property);
     await tx.delete(organization);
 
+    // Recreate the Better Auth dev owner (cascade removes its account/session).
+    await tx.delete(user).where(eq(user.email, DEV_OWNER_EMAIL));
+    const newOwnerId = randomUUID();
+    await tx.insert(user).values({
+      id: newOwnerId,
+      name: DEV_OWNER_NAME,
+      email: DEV_OWNER_EMAIL,
+      emailVerified: true,
+      role: "owner",
+    });
+    await tx.insert(account).values({
+      id: randomUUID(),
+      userId: newOwnerId,
+      accountId: newOwnerId,
+      providerId: "credential",
+      password: ownerPasswordHash,
+    });
+
     // 1 organization
     const [org] = await tx
       .insert(organization)
       .values({
         name: "Kos Berkah Jaya",
-        ownerUserId: SEED_OWNER_USER_ID,
+        ownerUserId: newOwnerId,
         waTemplate:
           "Halo {nama}, tagihan sewa kamar {kamar} untuk periode {periode} sebesar {jumlah} jatuh tempo pada {jatuh_tempo}. Mohon segera melakukan pembayaran. Terima kasih.",
         paymentInstructions:
@@ -301,8 +330,8 @@ async function seed() {
               ? null
               : `https://files.example.com/proof-seed-${i + 1}.jpg`,
           status: "confirmed" as const,
-          recordedByUserId: SEED_OWNER_USER_ID,
-          confirmedByUserId: SEED_OWNER_USER_ID,
+          recordedByUserId: newOwnerId,
+          confirmedByUserId: newOwnerId,
           confirmedAt: new Date(),
         });
       } else if (i === 4) {
@@ -315,7 +344,7 @@ async function seed() {
           method: "transfer" as const,
           proofFileUrl: "https://files.example.com/proof-seed-pending.jpg",
           status: "pending" as const,
-          recordedByUserId: SEED_OWNER_USER_ID,
+          recordedByUserId: newOwnerId,
         });
       } else if (i === 7) {
         // Partial: confirmed payment of half the total.
@@ -327,15 +356,20 @@ async function seed() {
           method: "transfer" as const,
           proofFileUrl: "https://files.example.com/proof-seed-partial.jpg",
           status: "confirmed" as const,
-          recordedByUserId: SEED_OWNER_USER_ID,
-          confirmedByUserId: SEED_OWNER_USER_ID,
+          recordedByUserId: newOwnerId,
+          confirmedByUserId: newOwnerId,
           confirmedAt: new Date(),
         });
       }
     }
+
+    return newOwnerId;
   });
 
   console.log("Seed complete:");
+  console.log(
+    `  1 owner user (${DEV_OWNER_EMAIL} / ${DEV_OWNER_PASSWORD}) id=${ownerUserId}`,
+  );
   console.log(
     "  1 organization, 1 property, 12 rooms (8 occupied / 3 vacant / 1 maintenance)",
   );
