@@ -28,7 +28,7 @@ type NavItem = {
 export const OWNER_NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/properties", label: "Properti", icon: Building2 },
-  { href: "/tenants", label: "Penyewa", icon: Users, disabled: true },
+  { href: "/tenants", label: "Penyewa", icon: Users },
   { href: "/invoices", label: "Tagihan", icon: Receipt, disabled: true },
   { href: "/settings", label: "Pengaturan", icon: Settings, disabled: true },
 ];

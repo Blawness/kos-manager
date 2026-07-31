@@ -10,7 +10,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { getPropertyByIdForOrg, getRoomsForProperty } from "@/lib/db/queries";
+import {
+  getActiveTenanciesForProperty,
+  getPropertyByIdForOrg,
+  getRoomsForProperty,
+} from "@/lib/db/queries";
 import { formatRupiah } from "@/lib/money";
 import { requireOwnerContext } from "@/lib/owner-context";
 import {
@@ -37,6 +41,13 @@ export default async function PropertyDetailPage({
   }
 
   const rooms = await getRoomsForProperty(organizationId, property.id);
+  const activeTenancies = await getActiveTenanciesForProperty(
+    organizationId,
+    property.id,
+  );
+  const tenantByRoom = new Map(
+    activeTenancies.map((a) => [a.roomId, a.tenantFullName]),
+  );
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -88,6 +99,7 @@ export default async function PropertyDetailPage({
               <TableRow>
                 <TableHead>Label</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Penyewa</TableHead>
                 <TableHead className="text-right">Sewa / bulan</TableHead>
                 <TableHead className="w-0" />
               </TableRow>
@@ -98,6 +110,11 @@ export default async function PropertyDetailPage({
                   <TableCell className="font-medium">{r.label}</TableCell>
                   <TableCell>
                     <RoomStatusBadge status={r.status} />
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    {tenantByRoom.get(r.id) ?? (
+                      <span className="text-muted-foreground">—</span>
+                    )}
                   </TableCell>
                   <TableCell className="text-right font-mono tabular-nums">
                     {formatRupiah(r.monthlyRent)}
