@@ -3,8 +3,10 @@ import { db } from "@/lib/db";
 import {
   type Invitation,
   type Invoice,
+  type InvoiceItem,
   invitation,
   invoice,
+  invoiceItem,
   type Organization,
   organization,
   type Property,
@@ -352,6 +354,86 @@ export async function getInvoiceByIdForOrg(
     )
     .limit(1);
   return rows[0] ?? null;
+}
+
+export type InvoiceWithRelations = {
+  invoice: Invoice;
+  tenantId: string;
+  tenantFullName: string;
+  roomLabel: string;
+  propertyName: string;
+};
+
+/**
+ * All invoices in the org, joined with the tenancy's tenant + room + property,
+ * newest billing period first — the owner invoices list.
+ */
+export function listInvoicesForOrg(
+  organizationId: string,
+): Promise<InvoiceWithRelations[]> {
+  return db
+    .select({
+      invoice,
+      tenantId: tenant.id,
+      tenantFullName: tenant.fullName,
+      roomLabel: room.label,
+      propertyName: property.name,
+    })
+    .from(invoice)
+    .innerJoin(tenancy, eq(invoice.tenancyId, tenancy.id))
+    .innerJoin(tenant, eq(tenancy.tenantId, tenant.id))
+    .innerJoin(room, eq(tenancy.roomId, room.id))
+    .innerJoin(property, eq(room.propertyId, property.id))
+    .where(eq(invoice.organizationId, organizationId))
+    .orderBy(desc(invoice.periodStart), desc(invoice.createdAt));
+}
+
+/**
+ * A single invoice with its tenant + room + property, only if it belongs to the
+ * given organization. Returns null otherwise (caller maps null → 404/403).
+ */
+export async function getInvoiceDetailForOrg(
+  organizationId: string,
+  invoiceId: string,
+): Promise<InvoiceWithRelations | null> {
+  const rows = await db
+    .select({
+      invoice,
+      tenantId: tenant.id,
+      tenantFullName: tenant.fullName,
+      roomLabel: room.label,
+      propertyName: property.name,
+    })
+    .from(invoice)
+    .innerJoin(tenancy, eq(invoice.tenancyId, tenancy.id))
+    .innerJoin(tenant, eq(tenancy.tenantId, tenant.id))
+    .innerJoin(room, eq(tenancy.roomId, room.id))
+    .innerJoin(property, eq(room.propertyId, property.id))
+    .where(
+      and(
+        eq(invoice.id, invoiceId),
+        eq(invoice.organizationId, organizationId),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** Line items of an invoice within the given organization, oldest first. */
+export function listInvoiceItemsForOrg(
+  organizationId: string,
+  invoiceId: string,
+): Promise<InvoiceItem[]> {
+  return db
+    .select()
+    .from(invoiceItem)
+    .where(
+      and(
+        eq(invoiceItem.organizationId, organizationId),
+        eq(invoiceItem.invoiceId, invoiceId),
+      ),
+    )
+    .orderBy(invoiceItem.createdAt);
 }
 
 // ---------------------------------------------------------------------------
