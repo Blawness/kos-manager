@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { ActionError } from "@/lib/actions/safe-action";
 import { db } from "@/lib/db";
 import { room, tenancy, tenant } from "@/lib/db/schema";
+import { todayInJakarta } from "@/lib/time";
 
 /**
  * Tenancy lifecycle service — the atomic, org-scoped core behind the tenancy
@@ -13,15 +14,10 @@ import { room, tenancy, tenant } from "@/lib/db/schema";
  * client-supplied id belongs to it before writing.
  */
 
-/** Today's date (YYYY-MM-DD) in Asia/Jakarta — the app's reference timezone. */
-export function todayInJakarta(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
+// `todayInJakarta()` now lives in the shared `@/lib/time` module (lifted there
+// in Phase 3.4 so the invoicing modules can reuse it). Re-exported for any
+// existing importers that reach for it via this service.
+export { todayInJakarta };
 
 export type CreateTenancyArgs = {
   roomId: string;
