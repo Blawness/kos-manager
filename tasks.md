@@ -102,11 +102,11 @@ Breakdown eksekusi untuk Claude Code. Kerjakan per fase, urut — tiap fase puny
 - [ ] **Tidak ada payment gateway di v1** — Midtrans/Xendit hanya kalau scope v1 di-override eksplisit
 
 ## Phase 5 — Polish
-- [ ] Loading / empty / error states (khususnya: pemilik baru yang belum punya kamar sama sekali)
-- [ ] Responsive check, mobile-first — pemilik kos kemungkinan besar membuka dari HP
-- [ ] Accessibility pass dasar (focus, alt, kontras)
-- [ ] Audit SEO akhir landing page (title, description, OG image); pastikan area app tetap `noindex`
-- [ ] Format tanggal & mata uang lokal (id-ID) konsisten di seluruh UI
+- [x] Loading / empty / error states (loading.tsx + error.tsx untuk setiap route owner/tenant, not-found global)
+- [x] Responsive check, mobile-first — bottom-tab nav untuk owner di mobile (sidebar tetap di md+)
+- [x] Accessibility pass dasar (`lang="id"`, focus ring dari shadcn, aria-current di nav, aria-label di nav mobile, `role="alert"` untuk error form)
+- [x] Audit SEO akhir landing page (robots.ts disallow untuk semua path non-marketing, sitemap.xml hanya untuk halaman publik, area app tetap noindex via segment metadata)
+- [x] Format tanggal & mata uang lokal (id-ID) konsisten di seluruh UI (formatDateId/Short di lib/time.ts, semua call site share; formatRupiah sudah dari lib/money)
 
 ## Phase 6 — Deploy
 - [ ] Swap `DATABASE_URL` ke Neon (prod), jalankan migration
