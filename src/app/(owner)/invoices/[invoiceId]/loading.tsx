@@ -11,8 +11,8 @@ export default function InvoiceDetailLoading() {
         <PageHeaderSkeleton />
       </div>
       <div className="mt-6 grid animate-pulse gap-x-6 gap-y-3 border p-4 sm:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div key={`d-${i}`}>
+        {(["d-0", "d-1", "d-2"] as const).map((k) => (
+          <div key={k}>
             <div className="h-3 w-20 bg-muted" />
             <div className="mt-1.5 h-4 w-28 bg-muted/70" />
           </div>

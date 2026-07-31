@@ -85,6 +85,22 @@ const MONTH_NAMES_ID = [
   "Desember",
 ];
 
+/** Indonesian month abbreviations (no trailing dot, three letters when unique). */
+const MONTH_NAMES_SHORT_ID = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+];
+
 /** Indonesian "Bulan Tahun" label, e.g. `formatMonthYearId(2025, 1)` → "Januari 2025". */
 export function formatMonthYearId(year: number, month: number): string {
   return `${MONTH_NAMES_ID[month - 1]} ${year}`;
@@ -94,6 +110,12 @@ export function formatMonthYearId(year: number, month: number): string {
 export function formatDateId(iso: string): string {
   const { year, month, day } = parseDateOnly(iso);
   return `${day} ${MONTH_NAMES_ID[month - 1]} ${year}`;
+}
+
+/** Indonesian short date, e.g. `formatDateIdShort("2025-01-05")` → "5 Jan 2025". */
+export function formatDateIdShort(iso: string): string {
+  const { year, month, day } = parseDateOnly(iso);
+  return `${day} ${MONTH_NAMES_SHORT_ID[month - 1]} ${year}`;
 }
 
 /**

@@ -8,8 +8,8 @@ export default function PortalLoading() {
         <div className="h-8 w-20 animate-pulse bg-muted" />
       </div>
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        {Array.from({ length: 2 }).map((_, i) => (
-          <div key={`s-${i}`} className="animate-pulse border p-4">
+        {(["s-0", "s-1"] as const).map((k) => (
+          <div key={k} className="animate-pulse border p-4">
             <div className="h-3 w-24 bg-muted" />
             <div className="mt-3 space-y-2">
               <div className="h-3 w-3/4 bg-muted/70" />
@@ -22,8 +22,8 @@ export default function PortalLoading() {
       <div className="mt-8">
         <PageHeaderSkeleton />
         <div className="mt-3 space-y-3">
-          {Array.from({ length: 2 }).map((_, i) => (
-            <div key={`i-${i}`} className="animate-pulse border p-4">
+          {(["i-0", "i-1"] as const).map((k) => (
+            <div key={k} className="animate-pulse border p-4">
               <div className="flex justify-between">
                 <div>
                   <div className="h-4 w-40 bg-muted" />

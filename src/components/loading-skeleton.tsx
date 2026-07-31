@@ -27,10 +27,8 @@ export function TableSkeleton({
   columns?: number;
   rows?: number;
 }) {
-  const colWidths = Array.from(
-    { length: columns },
-    (_, i) => `${20 + ((i * 13) % 30)}%`,
-  );
+  const colKeys = Array.from({ length: columns }, (_, i) => `col-${i}`);
+  const rowKeys = Array.from({ length: rows }, (_, i) => `row-${i}`);
   return (
     <div
       className="mt-6 animate-pulse border"
@@ -38,20 +36,14 @@ export function TableSkeleton({
       aria-hidden="true"
     >
       <div className="flex gap-4 border-b bg-muted/40 px-4 py-3">
-        {colWidths.map((w, i) => (
-          <Block key={`h-${i}`} className={`h-3 bg-muted`} />
+        {colKeys.map((k) => (
+          <Block key={k} className={`h-3 bg-muted`} />
         ))}
       </div>
-      {Array.from({ length: rows }).map((_, r) => (
-        <div
-          key={`r-${r}`}
-          className="flex gap-4 border-b px-4 py-3 last:border-b-0"
-        >
-          {colWidths.map((w, c) => (
-            <Block
-              key={`c-${r}-${c}`}
-              className={`h-4 bg-muted/70`}
-            />
+      {rowKeys.map((rk) => (
+        <div key={rk} className="flex gap-4 border-b px-4 py-3 last:border-b-0">
+          {colKeys.map((ck) => (
+            <Block key={`${rk}-${ck}`} className={`h-4 bg-muted/70`} />
           ))}
         </div>
       ))}
@@ -60,13 +52,14 @@ export function TableSkeleton({
 }
 
 export function CardGridSkeleton({ count = 3 }: { count?: number }) {
+  const keys = Array.from({ length: count }, (_, i) => `card-${i}`);
   return (
     <div
       className="mt-6 grid gap-px border bg-border sm:grid-cols-3"
       aria-hidden="true"
     >
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={`card-${i}`} className="animate-pulse bg-background p-4">
+      {keys.map((k) => (
+        <div key={k} className="animate-pulse bg-background p-4">
           <Block className="h-3 w-24 bg-muted" />
           <div className="mt-3">
             <Block className="h-7 w-28 bg-muted" />

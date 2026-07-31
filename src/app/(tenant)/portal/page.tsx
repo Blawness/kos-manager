@@ -13,33 +13,12 @@ import type { InvoiceStatus } from "@/lib/invoices/status";
 import { formatRupiah } from "@/lib/money";
 import { paymentMethodLabel } from "@/lib/payments/labels";
 import { requireTenantContext } from "@/lib/tenant-context";
+import { formatDateIdShort } from "@/lib/time";
 import { UploadProofButton } from "./payment-upload";
 
 export const metadata: Metadata = {
   title: "Portal penyewa — Kos Manager",
 };
-
-const MONTHS_ID = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "Mei",
-  "Jun",
-  "Jul",
-  "Agu",
-  "Sep",
-  "Okt",
-  "Nov",
-  "Des",
-];
-
-/** Formats an ISO date string ("2025-01-05") as "5 Jan 2025". */
-function formatDateId(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  if (!y || !m || !d) return iso;
-  return `${d} ${MONTHS_ID[m - 1]} ${y}`;
-}
 
 export default async function PortalPage() {
   const { tenantId, organizationId, userName } = await requireTenantContext();
@@ -162,11 +141,11 @@ export default async function PortalPage() {
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <p className="font-medium">
-                        {formatDateId(inv.periodStart)} –{" "}
-                        {formatDateId(inv.periodEnd)}
+                        {formatDateIdShort(inv.periodStart)} –{" "}
+                        {formatDateIdShort(inv.periodEnd)}
                       </p>
                       <p className="mt-0.5 text-sm text-muted-foreground">
-                        Jatuh tempo {formatDateId(inv.dueDate)}
+                        Jatuh tempo {formatDateIdShort(inv.dueDate)}
                       </p>
                     </div>
                     <div className="text-right">
@@ -192,7 +171,7 @@ export default async function PortalPage() {
                               {formatRupiah(p.amount)}
                             </span>
                             <span className="text-muted-foreground">
-                              {formatDateId(p.paidAt)} ·{" "}
+                              {formatDateIdShort(p.paidAt)} ·{" "}
                               {paymentMethodLabel(p.method)}
                             </span>
                           </span>
