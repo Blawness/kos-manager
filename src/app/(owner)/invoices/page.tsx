@@ -9,12 +9,24 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { listInvoicesForOrg, listTenanciesForOrg } from "@/lib/db/queries";
+import { WaReminderButton } from "@/components/wa-reminder-button";
+import {
+  getOrganizationById,
+  listInvoicesForOrg,
+  listTenanciesForOrg,
+} from "@/lib/db/queries";
 import type { InvoiceStatus } from "@/lib/invoices/status";
 import { formatRupiah } from "@/lib/money";
 import { requireOwnerContext } from "@/lib/owner-context";
-import { formatDateId, formatMonthYearId, parseDateOnly } from "@/lib/time";
+import {
+  formatDateId,
+  formatMonthYearId,
+  formatRemindedAgo,
+  parseDateOnly,
+  todayInJakarta,
+} from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { buildInvoiceWaLink } from "@/lib/wa/message";
 import {
   type ActiveTenancyOption,
   GenerateNowButton,
@@ -49,10 +61,17 @@ export default async function InvoicesPage({
     ? (status as InvoiceStatus | "all")
     : "all";
 
-  const [allInvoices, tenancies] = await Promise.all([
+  const asOf = todayInJakarta();
+  const [allInvoices, tenancies, org] = await Promise.all([
     listInvoicesForOrg(organizationId),
     listTenanciesForOrg(organizationId),
+    getOrganizationById(organizationId),
   ]);
+
+  const orgSettings = {
+    waTemplate: org?.waTemplate ?? null,
+    paymentInstructions: org?.paymentInstructions ?? null,
+  };
 
   const invoices =
     activeFilter === "all"
@@ -129,36 +148,72 @@ export default async function InvoicesPage({
                 <TableHead>Jatuh tempo</TableHead>
                 <TableHead className="text-right">Jumlah</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead className="text-right">Tagih</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {invoices.map((row) => (
-                <TableRow key={row.invoice.id}>
-                  <TableCell>
-                    <Link
-                      href={`/invoices/${row.invoice.id}`}
-                      className="font-medium hover:underline"
-                    >
-                      {periodLabel(row.invoice.periodStart)}
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    {row.tenantFullName}
-                    <span className="block text-xs text-muted-foreground">
-                      {row.roomLabel} · {row.propertyName}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-sm tabular-nums">
-                    {formatDateId(row.invoice.dueDate)}
-                  </TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
-                    {formatRupiah(row.invoice.totalAmount)}
-                  </TableCell>
-                  <TableCell>
-                    <InvoiceStatusBadge status={row.invoice.status} />
-                  </TableCell>
-                </TableRow>
-              ))}
+              {invoices.map((row) => {
+                const waLink =
+                  row.invoice.status === "paid"
+                    ? null
+                    : buildInvoiceWaLink(
+                        {
+                          tenantFullName: row.tenantFullName,
+                          tenantPhone: row.tenantPhone,
+                          roomLabel: row.roomLabel,
+                          periodStart: row.invoice.periodStart,
+                          dueDate: row.invoice.dueDate,
+                          totalAmount: row.invoice.totalAmount,
+                        },
+                        orgSettings,
+                      );
+                return (
+                  <TableRow key={row.invoice.id}>
+                    <TableCell>
+                      <Link
+                        href={`/invoices/${row.invoice.id}`}
+                        className="font-medium hover:underline"
+                      >
+                        {periodLabel(row.invoice.periodStart)}
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      {row.tenantFullName}
+                      <span className="block text-xs text-muted-foreground">
+                        {row.roomLabel} · {row.propertyName}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-sm tabular-nums">
+                      {formatDateId(row.invoice.dueDate)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono tabular-nums">
+                      {formatRupiah(row.invoice.totalAmount)}
+                    </TableCell>
+                    <TableCell>
+                      <InvoiceStatusBadge status={row.invoice.status} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {row.invoice.status === "paid" ? (
+                        <span className="text-sm text-muted-foreground">—</span>
+                      ) : (
+                        <WaReminderButton
+                          invoiceId={row.invoice.id}
+                          waLink={waLink}
+                          remindedLabel={
+                            row.invoice.lastRemindedAt
+                              ? formatRemindedAgo(
+                                  row.invoice.lastRemindedAt,
+                                  asOf,
+                                )
+                              : null
+                          }
+                          align="end"
+                        />
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>

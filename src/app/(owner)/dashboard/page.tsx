@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
   getDashboardSummaryForOrg,
+  getOrganizationById,
   getPropertiesForOrg,
   getRoomGridForOrg,
   listArrearsForOrg,
@@ -20,8 +13,10 @@ import {
   ROOM_STATUS_TOKENS,
   type RoomStatusToken,
 } from "@/lib/rooms/status-tokens";
-import { formatDateId, todayInJakarta } from "@/lib/time";
+import { formatDateId, formatRemindedAgo, todayInJakarta } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { buildInvoiceWaLink } from "@/lib/wa/message";
+import { ArrearsList, type ArrearsRowView } from "./arrears-list";
 
 export const metadata: Metadata = {
   title: "Dashboard — Kos Manager",
@@ -34,16 +29,6 @@ const LEGEND_TOKENS: RoomStatusToken[] = [
   "vacant",
   "maintenance",
 ];
-
-function lateLabel(daysLate: number): string {
-  if (daysLate > 0) {
-    return `Telat ${daysLate} hari`;
-  }
-  if (daysLate === 0) {
-    return "Jatuh tempo hari ini";
-  }
-  return "Belum jatuh tempo";
-}
 
 export default async function DashboardPage({
   searchParams,
@@ -62,11 +47,41 @@ export default async function DashboardPage({
 
   // Summary + arrears stay org-wide (global); only the room grid follows the
   // per-property filter — see task report for the rationale.
-  const [summary, arrears, roomGrid] = await Promise.all([
+  const [summary, arrears, roomGrid, org] = await Promise.all([
     getDashboardSummaryForOrg(organizationId, asOf),
     listArrearsForOrg(organizationId, asOf),
     getRoomGridForOrg(organizationId, activePropertyId),
+    getOrganizationById(organizationId),
   ]);
+
+  // Build the WA reminder draft link per arrears row (server-side, so the
+  // template + phone stay off the client). Null when the phone is invalid.
+  const arrearsRows: ArrearsRowView[] = arrears.map((row) => ({
+    invoiceId: row.invoiceId,
+    tenantFullName: row.tenantFullName,
+    roomLabel: row.roomLabel,
+    propertyName: row.propertyName,
+    totalAmount: row.totalAmount,
+    dueDate: row.dueDate,
+    daysLate: row.daysLate,
+    waLink: buildInvoiceWaLink(
+      {
+        tenantFullName: row.tenantFullName,
+        tenantPhone: row.tenantPhone,
+        roomLabel: row.roomLabel,
+        periodStart: row.periodStart,
+        dueDate: row.dueDate,
+        totalAmount: row.totalAmount,
+      },
+      {
+        waTemplate: org?.waTemplate ?? null,
+        paymentInstructions: org?.paymentInstructions ?? null,
+      },
+    ),
+    remindedLabel: row.lastRemindedAt
+      ? formatRemindedAgo(row.lastRemindedAt, asOf)
+      : null,
+  }));
 
   // Empty state: a brand-new owner without any rooms yet.
   if (summary.rooms.total === 0) {
@@ -163,71 +178,7 @@ export default async function DashboardPage({
           Tagihan belum lunas, diurutkan dari yang paling lama telat.
         </p>
 
-        {arrears.length === 0 ? (
-          <div className="mt-4 border border-dashed p-10 text-center">
-            <p className="text-sm font-medium">Tidak ada tunggakan</p>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-              Semua tagihan sudah lunas. Kerja bagus!
-            </p>
-          </div>
-        ) : (
-          <div className="mt-4 border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Penyewa &amp; kamar</TableHead>
-                  <TableHead>Jatuh tempo</TableHead>
-                  <TableHead>Keterlambatan</TableHead>
-                  <TableHead className="text-right">Jumlah</TableHead>
-                  {/* Kolom aksi "Tagih via WA" menyusul pada fase berikutnya. */}
-                  <TableHead className="w-0" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {arrears.map((row) => (
-                  <TableRow key={row.invoiceId}>
-                    <TableCell>
-                      <Link
-                        href={`/invoices/${row.invoiceId}`}
-                        className="font-medium hover:underline"
-                      >
-                        {row.tenantFullName}
-                      </Link>
-                      <span className="block text-xs text-muted-foreground">
-                        {row.roomLabel} · {row.propertyName}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-sm tabular-nums">
-                      {formatDateId(row.dueDate)}
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      {row.daysLate > 0 ? (
-                        <span className="text-status-occupied-overdue">
-                          {lateLabel(row.daysLate)}
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">
-                          {lateLabel(row.daysLate)}
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatRupiah(row.totalAmount)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Link
-                        href={`/invoices/${row.invoiceId}`}
-                        className="text-sm text-muted-foreground hover:text-foreground hover:underline"
-                      >
-                        Detail
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+        <ArrearsList rows={arrearsRows} />
       </section>
 
       {/* Room grid */}

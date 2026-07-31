@@ -11,8 +11,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { WaReminderButton } from "@/components/wa-reminder-button";
 import {
   getInvoiceDetailForOrg,
+  getOrganizationById,
   listInvoiceItemsForOrg,
   listPaymentsForInvoiceForOrg,
   sumConfirmedPaymentsForInvoice,
@@ -20,7 +22,14 @@ import {
 import { formatRupiah } from "@/lib/money";
 import { requireOwnerContext } from "@/lib/owner-context";
 import { paymentMethodLabel } from "@/lib/payments/labels";
-import { formatDateId, formatMonthYearId, parseDateOnly } from "@/lib/time";
+import {
+  formatDateId,
+  formatMonthYearId,
+  formatRemindedAgo,
+  parseDateOnly,
+  todayInJakarta,
+} from "@/lib/time";
+import { buildInvoiceWaLink } from "@/lib/wa/message";
 import { AddItemButton } from "../invoice-dialogs";
 import {
   ConfirmPaymentButton,
@@ -46,14 +55,36 @@ export default async function InvoiceDetailPage({
   }
 
   const items = await listInvoiceItemsForOrg(organizationId, invoiceId);
-  const [payments, confirmedPaidSum] = await Promise.all([
+  const [payments, confirmedPaidSum, org] = await Promise.all([
     listPaymentsForInvoiceForOrg(organizationId, invoiceId),
     sumConfirmedPaymentsForInvoice(invoiceId),
+    getOrganizationById(organizationId),
   ]);
   const { invoice } = detail;
   const { year, month } = parseDateOnly(invoice.periodStart);
   const outstanding = Math.max(invoice.totalAmount - confirmedPaidSum, 0);
   const hasPending = payments.some((p) => p.payment.status === "pending");
+
+  const waLink =
+    invoice.status === "paid"
+      ? null
+      : buildInvoiceWaLink(
+          {
+            tenantFullName: detail.tenantFullName,
+            tenantPhone: detail.tenantPhone,
+            roomLabel: detail.roomLabel,
+            periodStart: invoice.periodStart,
+            dueDate: invoice.dueDate,
+            totalAmount: invoice.totalAmount,
+          },
+          {
+            waTemplate: org?.waTemplate ?? null,
+            paymentInstructions: org?.paymentInstructions ?? null,
+          },
+        );
+  const remindedLabel = invoice.lastRemindedAt
+    ? formatRemindedAgo(invoice.lastRemindedAt, todayInJakarta())
+    : null;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -80,6 +111,14 @@ export default async function InvoiceDetailPage({
               Ada bukti menunggu konfirmasi
             </span>
           ) : null}
+          {invoice.status === "paid" ? null : (
+            <WaReminderButton
+              invoiceId={invoice.id}
+              waLink={waLink}
+              remindedLabel={remindedLabel}
+              align="end"
+            />
+          )}
         </div>
       </div>
 

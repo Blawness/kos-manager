@@ -30,7 +30,7 @@ export const OWNER_NAV_ITEMS: NavItem[] = [
   { href: "/properties", label: "Properti", icon: Building2 },
   { href: "/tenants", label: "Penyewa", icon: Users },
   { href: "/invoices", label: "Tagihan", icon: Receipt },
-  { href: "/settings", label: "Pengaturan", icon: Settings, disabled: true },
+  { href: "/settings", label: "Pengaturan", icon: Settings },
 ];
 
 function isActive(pathname: string, href: string): boolean {
