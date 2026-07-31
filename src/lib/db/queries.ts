@@ -380,6 +380,8 @@ export type InvoiceWithRelations = {
   invoice: Invoice;
   tenantId: string;
   tenantFullName: string;
+  /** Tenant phone (E.164) — used to build the WA reminder `wa.me` link. */
+  tenantPhone: string;
   roomLabel: string;
   propertyName: string;
 };
@@ -396,6 +398,7 @@ export function listInvoicesForOrg(
       invoice,
       tenantId: tenant.id,
       tenantFullName: tenant.fullName,
+      tenantPhone: tenant.phone,
       roomLabel: room.label,
       propertyName: property.name,
     })
@@ -421,6 +424,7 @@ export async function getInvoiceDetailForOrg(
       invoice,
       tenantId: tenant.id,
       tenantFullName: tenant.fullName,
+      tenantPhone: tenant.phone,
       roomLabel: room.label,
       propertyName: property.name,
     })
@@ -898,10 +902,16 @@ export type ArrearsRow = {
   invoiceId: string;
   status: Invoice["status"];
   tenantFullName: string;
+  /** Tenant phone (E.164) — used to build the WA reminder `wa.me` link. */
+  tenantPhone: string;
   roomLabel: string;
   propertyName: string;
   totalAmount: number;
+  /** `YYYY-MM-DD` — billing period start, for the reminder's "periode". */
+  periodStart: string;
   dueDate: string;
+  /** When this invoice was last reminded via WA, or null. */
+  lastRemindedAt: Date | null;
   /** Whole days past due as of `asOf` (`asOf - dueDate`); ≤ 0 = not yet due. */
   daysLate: number;
 };
@@ -920,10 +930,13 @@ export async function listArrearsForOrg(
       invoiceId: invoice.id,
       status: invoice.status,
       tenantFullName: tenant.fullName,
+      tenantPhone: tenant.phone,
       roomLabel: room.label,
       propertyName: property.name,
       totalAmount: invoice.totalAmount,
+      periodStart: invoice.periodStart,
       dueDate: invoice.dueDate,
+      lastRemindedAt: invoice.lastRemindedAt,
     })
     .from(invoice)
     .innerJoin(tenancy, eq(invoice.tenancyId, tenancy.id))

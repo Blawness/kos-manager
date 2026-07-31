@@ -8,12 +8,17 @@
 
 /** Today's date (`YYYY-MM-DD`) in Asia/Jakarta — the app's reference timezone. */
 export function todayInJakarta(): string {
+  return jakartaDateOnly(new Date());
+}
+
+/** The calendar date (`YYYY-MM-DD`) of a `Date` instant, in Asia/Jakarta. */
+export function jakartaDateOnly(date: Date): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Jakarta",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
+  }).format(date);
 }
 
 export type CalendarDate = { year: number; month: number; day: number };
@@ -89,4 +94,21 @@ export function formatMonthYearId(year: number, month: number): string {
 export function formatDateId(iso: string): string {
   const { year, month, day } = parseDateOnly(iso);
   return `${day} ${MONTH_NAMES_ID[month - 1]} ${year}`;
+}
+
+/**
+ * Human "terakhir ditagih …" label for a WA reminder timestamp, relative to
+ * `asOf` (`YYYY-MM-DD`, Asia/Jakarta). Whole calendar days: same day → "hari
+ * ini", 1 → "kemarin", otherwise "N hari lalu". Future/invalid deltas clamp to
+ * "hari ini".
+ */
+export function formatRemindedAgo(remindedAt: Date, asOf: string): string {
+  const days = daysBetween(jakartaDateOnly(remindedAt), asOf);
+  if (days <= 0) {
+    return "Terakhir ditagih hari ini";
+  }
+  if (days === 1) {
+    return "Terakhir ditagih kemarin";
+  }
+  return `Terakhir ditagih ${days} hari lalu`;
 }
