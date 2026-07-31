@@ -3,12 +3,19 @@ import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import {
+  countActiveTenanciesForRoom,
+  countRoomsForProperty,
+  countTenanciesForRoom,
   getInvoiceByIdForOrg,
   getInvoiceByIdForTenant,
   getInvoicesForOrg,
   getInvoicesForTenant,
   getPropertiesForOrg,
+  getPropertyByIdForOrg,
+  getRoomByIdForOrg,
+  getRoomLabelsForProperty,
   getRoomsForOrg,
+  getRoomsForProperty,
 } from "@/lib/db/queries";
 import {
   account,
@@ -210,6 +217,47 @@ describe("owner-scoped query helpers never cross organizations", () => {
   it("getInvoiceByIdForOrg returns null for another org's invoice", async () => {
     const leaked = await getInvoiceByIdForOrg(A.orgId, B.invoiceId);
     expect(leaked).toBeNull();
+  });
+});
+
+describe("Phase 3.1 property/room ownership helpers", () => {
+  it("getPropertyByIdForOrg returns the property for its own org", async () => {
+    const found = await getPropertyByIdForOrg(A.orgId, A.propertyId);
+    expect(found?.id).toBe(A.propertyId);
+  });
+
+  it("getPropertyByIdForOrg returns null for another org's property", async () => {
+    const leaked = await getPropertyByIdForOrg(A.orgId, B.propertyId);
+    expect(leaked).toBeNull();
+  });
+
+  it("getRoomByIdForOrg returns null for another org's room", async () => {
+    expect(await getRoomByIdForOrg(A.orgId, A.roomId)).not.toBeNull();
+    expect(await getRoomByIdForOrg(A.orgId, B.roomId)).toBeNull();
+  });
+
+  it("getRoomsForProperty is scoped to org + property", async () => {
+    const rows = await getRoomsForProperty(A.orgId, A.propertyId);
+    expect(rows.map((r) => r.id)).toEqual([A.roomId]);
+    // Cross-org property id yields nothing even with A's org id.
+    expect(await getRoomsForProperty(A.orgId, B.propertyId)).toEqual([]);
+  });
+
+  it("getRoomLabelsForProperty returns only that property's labels", async () => {
+    const labels = await getRoomLabelsForProperty(A.orgId, A.propertyId);
+    expect(labels).toEqual(["A-01"]);
+  });
+
+  it("countRoomsForProperty counts only the org's rooms", async () => {
+    expect(await countRoomsForProperty(A.orgId, A.propertyId)).toBe(1);
+    expect(await countRoomsForProperty(A.orgId, B.propertyId)).toBe(0);
+  });
+
+  it("countTenanciesForRoom / countActiveTenanciesForRoom are org-scoped", async () => {
+    expect(await countTenanciesForRoom(A.orgId, A.roomId)).toBe(1);
+    expect(await countActiveTenanciesForRoom(A.orgId, A.roomId)).toBe(1);
+    // Another org may not observe A's room tenancies.
+    expect(await countTenanciesForRoom(B.orgId, A.roomId)).toBe(0);
   });
 });
 

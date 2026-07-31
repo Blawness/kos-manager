@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   type Invoice,
@@ -36,6 +36,130 @@ export function getPropertiesForOrg(
 
 export function getRoomsForOrg(organizationId: string): Promise<Room[]> {
   return db.select().from(room).where(eq(room.organizationId, organizationId));
+}
+
+/**
+ * Returns a single property only if it belongs to the given organization.
+ * Returns null otherwise (caller maps null → 404/403). Ownership guard for the
+ * property mutations in Phase 3.1.
+ */
+export async function getPropertyByIdForOrg(
+  organizationId: string,
+  propertyId: string,
+): Promise<Property | null> {
+  const rows = await db
+    .select()
+    .from(property)
+    .where(
+      and(
+        eq(property.id, propertyId),
+        eq(property.organizationId, organizationId),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** Number of rooms attached to a property within the given organization. */
+export async function countRoomsForProperty(
+  organizationId: string,
+  propertyId: string,
+): Promise<number> {
+  const [row] = await db
+    .select({ value: count() })
+    .from(room)
+    .where(
+      and(
+        eq(room.organizationId, organizationId),
+        eq(room.propertyId, propertyId),
+      ),
+    );
+  return row?.value ?? 0;
+}
+
+/** Rooms of a property within the given organization, ordered by label. */
+export function getRoomsForProperty(
+  organizationId: string,
+  propertyId: string,
+): Promise<Room[]> {
+  return db
+    .select()
+    .from(room)
+    .where(
+      and(
+        eq(room.organizationId, organizationId),
+        eq(room.propertyId, propertyId),
+      ),
+    )
+    .orderBy(room.label);
+}
+
+/** Existing room labels for a property — used to skip duplicates in bulk create. */
+export async function getRoomLabelsForProperty(
+  organizationId: string,
+  propertyId: string,
+): Promise<string[]> {
+  const rows = await db
+    .select({ label: room.label })
+    .from(room)
+    .where(
+      and(
+        eq(room.organizationId, organizationId),
+        eq(room.propertyId, propertyId),
+      ),
+    );
+  return rows.map((r) => r.label);
+}
+
+/**
+ * Returns a single room only if it belongs to the given organization.
+ * Returns null otherwise (caller maps null → 404/403).
+ */
+export async function getRoomByIdForOrg(
+  organizationId: string,
+  roomId: string,
+): Promise<Room | null> {
+  const rows = await db
+    .select()
+    .from(room)
+    .where(and(eq(room.id, roomId), eq(room.organizationId, organizationId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** Total tenancies (active or ended) attached to a room within the org. */
+export async function countTenanciesForRoom(
+  organizationId: string,
+  roomId: string,
+): Promise<number> {
+  const [row] = await db
+    .select({ value: count() })
+    .from(tenancy)
+    .where(
+      and(
+        eq(tenancy.organizationId, organizationId),
+        eq(tenancy.roomId, roomId),
+      ),
+    );
+  return row?.value ?? 0;
+}
+
+/** Active tenancies attached to a room within the org. */
+export async function countActiveTenanciesForRoom(
+  organizationId: string,
+  roomId: string,
+): Promise<number> {
+  const [row] = await db
+    .select({ value: count() })
+    .from(tenancy)
+    .where(
+      and(
+        eq(tenancy.organizationId, organizationId),
+        eq(tenancy.roomId, roomId),
+        eq(tenancy.status, "active"),
+      ),
+    );
+  return row?.value ?? 0;
 }
 
 export function getInvoicesForOrg(organizationId: string): Promise<Invoice[]> {
