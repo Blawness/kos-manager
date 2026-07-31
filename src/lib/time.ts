@@ -51,6 +51,20 @@ export function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
+/**
+ * Whole calendar days between two date-only strings, computed as `to - from`.
+ * Positive when `to` is after `from`, negative when before, zero when equal.
+ * Uses UTC epoch math on the calendar parts so it is pure and DST-free — e.g.
+ * `daysBetween("2025-01-05", "2025-01-17")` → 12.
+ */
+export function daysBetween(from: string, to: string): number {
+  const a = parseDateOnly(from);
+  const b = parseDateOnly(to);
+  const aUtc = Date.UTC(a.year, a.month - 1, a.day);
+  const bUtc = Date.UTC(b.year, b.month - 1, b.day);
+  return Math.round((bUtc - aUtc) / 86_400_000);
+}
+
 const MONTH_NAMES_ID = [
   "Januari",
   "Februari",

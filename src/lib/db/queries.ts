@@ -1,4 +1,4 @@
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import {
@@ -22,6 +22,17 @@ import {
   tenant,
   user,
 } from "@/lib/db/schema";
+import {
+  type RoomStatus,
+  type RoomStatusToken,
+  roomStatusToken,
+} from "@/lib/rooms/status-tokens";
+import {
+  daysBetween,
+  daysInMonth,
+  formatDateOnly,
+  parseDateOnly,
+} from "@/lib/time";
 
 /** A Drizzle executor: the base `db` handle or an open transaction. */
 type DbExecutor =
@@ -793,4 +804,208 @@ export async function getInvitationForAcceptanceByTokenHash(
     roomLabel: placement?.room.label ?? null,
     propertyName: placement?.property.name ?? null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard aggregations (Phase 3.6) — scoped to an organization
+//
+// These favor SQL aggregation (count / sum / group by) over loading every row
+// into JS, and never fan out per-room/per-tenancy queries (no N+1).
+// ---------------------------------------------------------------------------
+
+/**
+ * Invoice statuses that count as "belum lunas" (outstanding) — everything
+ * except `paid`. Shared by the summary total, the arrears list, and the room
+ * grid's occupied-arrears detection so all three agree.
+ */
+const OUTSTANDING_INVOICE_STATUSES = ["unpaid", "partial", "overdue"] as const;
+
+export type DashboardSummary = {
+  rooms: {
+    total: number;
+    occupied: number;
+    vacant: number;
+    maintenance: number;
+  };
+  /**
+   * Sum of `totalAmount` (integer rupiah) of every outstanding invoice
+   * (unpaid/partial/overdue) whose `periodStart` falls in the current month —
+   * the month of `asOf`, in Asia/Jakarta.
+   */
+  currentMonthUnpaidTotal: number;
+  /** Number of payment proofs still awaiting the owner's confirmation. */
+  pendingProofCount: number;
+};
+
+/**
+ * Top-of-dashboard summary for one organization as of `asOf` (`YYYY-MM-DD`,
+ * Asia/Jakarta). Three cheap aggregate queries — room counts grouped by status,
+ * the current-month outstanding total, and the pending-proof count — never a
+ * per-row fan-out.
+ */
+export async function getDashboardSummaryForOrg(
+  organizationId: string,
+  asOf: string,
+): Promise<DashboardSummary> {
+  const { year, month } = parseDateOnly(asOf);
+  const monthStart = formatDateOnly(year, month, 1);
+  const monthEnd = formatDateOnly(year, month, daysInMonth(year, month));
+
+  const [roomRows, unpaidRows, pendingRows] = await Promise.all([
+    db
+      .select({ status: room.status, value: count() })
+      .from(room)
+      .where(eq(room.organizationId, organizationId))
+      .groupBy(room.status),
+    db
+      .select({
+        total: sql<number>`coalesce(sum(${invoice.totalAmount}), 0)::int`,
+      })
+      .from(invoice)
+      .where(
+        and(
+          eq(invoice.organizationId, organizationId),
+          inArray(invoice.status, [...OUTSTANDING_INVOICE_STATUSES]),
+          gte(invoice.periodStart, monthStart),
+          lte(invoice.periodStart, monthEnd),
+        ),
+      ),
+    db
+      .select({ value: count() })
+      .from(payment)
+      .where(
+        and(
+          eq(payment.organizationId, organizationId),
+          eq(payment.status, "pending"),
+        ),
+      ),
+  ]);
+
+  const rooms = { total: 0, occupied: 0, vacant: 0, maintenance: 0 };
+  for (const r of roomRows) {
+    rooms.total += r.value;
+    rooms[r.status] += r.value;
+  }
+
+  return {
+    rooms,
+    currentMonthUnpaidTotal: unpaidRows[0]?.total ?? 0,
+    pendingProofCount: pendingRows[0]?.value ?? 0,
+  };
+}
+
+export type ArrearsRow = {
+  invoiceId: string;
+  status: Invoice["status"];
+  tenantFullName: string;
+  roomLabel: string;
+  propertyName: string;
+  totalAmount: number;
+  dueDate: string;
+  /** Whole days past due as of `asOf` (`asOf - dueDate`); ≤ 0 = not yet due. */
+  daysLate: number;
+};
+
+/**
+ * All outstanding invoices (unpaid/partial/overdue) in the org, joined to their
+ * tenant + room + property, ordered oldest-due-date first so the most overdue
+ * arrears sit at the top. `daysLate` is derived from `asOf` (Asia/Jakarta).
+ */
+export async function listArrearsForOrg(
+  organizationId: string,
+  asOf: string,
+): Promise<ArrearsRow[]> {
+  const rows = await db
+    .select({
+      invoiceId: invoice.id,
+      status: invoice.status,
+      tenantFullName: tenant.fullName,
+      roomLabel: room.label,
+      propertyName: property.name,
+      totalAmount: invoice.totalAmount,
+      dueDate: invoice.dueDate,
+    })
+    .from(invoice)
+    .innerJoin(tenancy, eq(invoice.tenancyId, tenancy.id))
+    .innerJoin(tenant, eq(tenancy.tenantId, tenant.id))
+    .innerJoin(room, eq(tenancy.roomId, room.id))
+    .innerJoin(property, eq(room.propertyId, property.id))
+    .where(
+      and(
+        eq(invoice.organizationId, organizationId),
+        inArray(invoice.status, [...OUTSTANDING_INVOICE_STATUSES]),
+      ),
+    )
+    // Oldest due date first === most days late first; tie-break by tenant.
+    .orderBy(invoice.dueDate, tenant.fullName);
+
+  return rows.map((r) => ({
+    ...r,
+    daysLate: daysBetween(r.dueDate, asOf),
+  }));
+}
+
+export type RoomGridCell = {
+  id: string;
+  label: string;
+  propertyId: string;
+  propertyName: string;
+  status: RoomStatus;
+  /** Effective display token for the grid indicator (shared status token). */
+  token: RoomStatusToken;
+};
+
+/**
+ * Rooms of an organization (optionally narrowed to one property) mapped to a
+ * shared display token for the dashboard grid. Occupied rooms whose ACTIVE
+ * tenancy carries an outstanding invoice resolve to `occupied-overdue`, all
+ * other occupied rooms to `occupied-paid`. The arrears set is fetched in a
+ * single grouped query, so the mapping is O(rooms) with no per-room fan-out.
+ */
+export async function getRoomGridForOrg(
+  organizationId: string,
+  propertyId?: string,
+): Promise<RoomGridCell[]> {
+  const roomFilter = propertyId
+    ? and(
+        eq(room.organizationId, organizationId),
+        eq(room.propertyId, propertyId),
+      )
+    : eq(room.organizationId, organizationId);
+
+  const [rooms, arrearsRoomRows] = await Promise.all([
+    db
+      .select({
+        id: room.id,
+        label: room.label,
+        propertyId: room.propertyId,
+        propertyName: property.name,
+        status: room.status,
+      })
+      .from(room)
+      .innerJoin(property, eq(room.propertyId, property.id))
+      .where(roomFilter)
+      .orderBy(property.name, room.label),
+    // Distinct rooms whose active tenancy has an outstanding invoice.
+    db
+      .selectDistinct({ roomId: tenancy.roomId })
+      .from(tenancy)
+      .innerJoin(invoice, eq(invoice.tenancyId, tenancy.id))
+      .where(
+        and(
+          eq(tenancy.organizationId, organizationId),
+          eq(tenancy.status, "active"),
+          inArray(invoice.status, [...OUTSTANDING_INVOICE_STATUSES]),
+        ),
+      ),
+  ]);
+
+  const arrearsRoomIds = new Set(arrearsRoomRows.map((r) => r.roomId));
+
+  return rooms.map((r) => ({
+    ...r,
+    token: roomStatusToken(r.status, {
+      overdue: arrearsRoomIds.has(r.id),
+    }),
+  }));
 }
