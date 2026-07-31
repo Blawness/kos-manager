@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls -la /home/blawness/projects/kos-manager && git -C /home/blawness/projects/kos-manager status && git -C /home/blawness/projects/kos-manager log --oneline -5)"
+    ]
+  }
+}
