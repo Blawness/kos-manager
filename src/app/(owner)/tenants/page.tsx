@@ -9,12 +9,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  listInvitationsForOrg,
   listTenanciesForOrg,
   listTenantsForOrg,
   listVacantRoomsForOrg,
 } from "@/lib/db/queries";
 import { requireOwnerContext } from "@/lib/owner-context";
 import { waMeLink } from "@/lib/phone";
+import { InvitationControl, type InvitationStatus } from "./invitation-dialogs";
 import { CreateTenantButton, TenantRowActions } from "./tenant-dialogs";
 
 export const metadata: Metadata = {
@@ -23,10 +25,11 @@ export const metadata: Metadata = {
 
 export default async function TenantsPage() {
   const { organizationId } = await requireOwnerContext();
-  const [tenants, tenancies, vacantRooms] = await Promise.all([
+  const [tenants, tenancies, vacantRooms, invitations] = await Promise.all([
     listTenantsForOrg(organizationId),
     listTenanciesForOrg(organizationId),
     listVacantRoomsForOrg(organizationId),
+    listInvitationsForOrg(organizationId),
   ]);
 
   // Map each tenant → their active tenancy (if any) for placement display.
@@ -42,6 +45,28 @@ export default async function TenantsPage() {
         propertyName: row.property.name,
       });
     }
+  }
+
+  // Map each tenant → their latest outstanding invitation (invitations are
+  // ordered newest-first). Combined with tenant.userId this derives the badge.
+  const latestInvitationByTenant = new Map<
+    string,
+    (typeof invitations)[number]
+  >();
+  for (const inv of invitations) {
+    if (!latestInvitationByTenant.has(inv.tenantId)) {
+      latestInvitationByTenant.set(inv.tenantId, inv);
+    }
+  }
+  const now = Date.now();
+  function invitationStatusFor(
+    tenantId: string,
+    userId: string | null,
+  ): InvitationStatus {
+    if (userId) return "accepted";
+    const inv = latestInvitationByTenant.get(tenantId);
+    if (!inv || inv.acceptedAt) return inv?.acceptedAt ? "accepted" : "none";
+    return inv.expiresAt.getTime() <= now ? "expired" : "sent";
   }
 
   const vacantOptions = vacantRooms.map((r) => ({
@@ -86,6 +111,7 @@ export default async function TenantsPage() {
                 <TableHead>Nama</TableHead>
                 <TableHead>Nomor HP</TableHead>
                 <TableHead>Penempatan</TableHead>
+                <TableHead>Akun penyewa</TableHead>
                 <TableHead className="w-0" />
               </TableRow>
             </TableHeader>
@@ -129,6 +155,14 @@ export default async function TenantsPage() {
                           Belum ditempatkan
                         </span>
                       )}
+                    </TableCell>
+                    <TableCell>
+                      <InvitationControl
+                        tenantId={t.id}
+                        tenantName={t.fullName}
+                        tenantEmail={t.email}
+                        status={invitationStatusFor(t.id, t.userId)}
+                      />
                     </TableCell>
                     <TableCell className="text-right">
                       <TenantRowActions
