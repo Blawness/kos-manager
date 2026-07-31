@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvoiceStatusBadge } from "@/components/invoice-status-badge";
+import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import {
   Table,
   TableBody,
@@ -13,11 +14,19 @@ import {
 import {
   getInvoiceDetailForOrg,
   listInvoiceItemsForOrg,
+  listPaymentsForInvoiceForOrg,
+  sumConfirmedPaymentsForInvoice,
 } from "@/lib/db/queries";
 import { formatRupiah } from "@/lib/money";
 import { requireOwnerContext } from "@/lib/owner-context";
+import { paymentMethodLabel } from "@/lib/payments/labels";
 import { formatDateId, formatMonthYearId, parseDateOnly } from "@/lib/time";
 import { AddItemButton } from "../invoice-dialogs";
+import {
+  ConfirmPaymentButton,
+  RecordPaymentButton,
+  RejectPaymentButton,
+} from "./payment-dialogs";
 
 export const metadata: Metadata = {
   title: "Detail tagihan — Kos Manager",
@@ -37,8 +46,14 @@ export default async function InvoiceDetailPage({
   }
 
   const items = await listInvoiceItemsForOrg(organizationId, invoiceId);
+  const [payments, confirmedPaidSum] = await Promise.all([
+    listPaymentsForInvoiceForOrg(organizationId, invoiceId),
+    sumConfirmedPaymentsForInvoice(invoiceId),
+  ]);
   const { invoice } = detail;
   const { year, month } = parseDateOnly(invoice.periodStart);
+  const outstanding = Math.max(invoice.totalAmount - confirmedPaidSum, 0);
+  const hasPending = payments.some((p) => p.payment.status === "pending");
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -58,7 +73,14 @@ export default async function InvoiceDetailPage({
             {detail.tenantFullName} · {detail.roomLabel} ({detail.propertyName})
           </p>
         </div>
-        <InvoiceStatusBadge status={invoice.status} />
+        <div className="flex flex-col items-end gap-1.5">
+          <InvoiceStatusBadge status={invoice.status} />
+          {hasPending ? (
+            <span className="text-xs text-status-maintenance">
+              Ada bukti menunggu konfirmasi
+            </span>
+          ) : null}
+        </div>
       </div>
 
       <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-3 border p-4 text-sm sm:grid-cols-3">
@@ -115,10 +137,99 @@ export default async function InvoiceDetailPage({
         </Table>
       </div>
 
-      <p className="mt-6 border border-dashed p-4 text-sm text-muted-foreground">
-        Pencatatan pembayaran dan konfirmasi bukti transfer akan tersedia pada
-        tahap berikutnya.
-      </p>
+      <div className="mt-8 flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-medium">Pembayaran</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Terkonfirmasi{" "}
+            <span className="font-mono tabular-nums">
+              {formatRupiah(confirmedPaidSum)}
+            </span>{" "}
+            dari {formatRupiah(invoice.totalAmount)}
+            {outstanding > 0 ? (
+              <>
+                {" · sisa "}
+                <span className="font-mono tabular-nums">
+                  {formatRupiah(outstanding)}
+                </span>
+              </>
+            ) : null}
+          </p>
+        </div>
+        <RecordPaymentButton invoiceId={invoice.id} />
+      </div>
+
+      {payments.length === 0 ? (
+        <div className="mt-3 border border-dashed p-10 text-center">
+          <p className="text-sm font-medium">Belum ada pembayaran</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
+            Catat pembayaran langsung, atau tunggu penyewa mengunggah bukti
+            transfer.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-3 border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-right">Jumlah</TableHead>
+                <TableHead>Tanggal</TableHead>
+                <TableHead>Metode</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Bukti</TableHead>
+                <TableHead>Dicatat / dikonfirmasi</TableHead>
+                <TableHead className="w-0" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {payments.map(({ payment, recordedByName, confirmedByName }) => (
+                <TableRow key={payment.id}>
+                  <TableCell className="text-right font-mono tabular-nums">
+                    {formatRupiah(payment.amount)}
+                  </TableCell>
+                  <TableCell>{formatDateId(payment.paidAt)}</TableCell>
+                  <TableCell>{paymentMethodLabel(payment.method)}</TableCell>
+                  <TableCell>
+                    <PaymentStatusBadge status={payment.status} />
+                    {payment.status === "rejected" &&
+                    payment.rejectionReason ? (
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {payment.rejectionReason}
+                      </span>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    {payment.proofFileUrl ? (
+                      <a
+                        href={payment.proofFileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sm underline"
+                      >
+                        Lihat bukti
+                      </a>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {recordedByName ?? "—"}
+                    {confirmedByName ? ` · ${confirmedByName}` : ""}
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap">
+                    {payment.status === "pending" ? (
+                      <div className="flex justify-end gap-1">
+                        <ConfirmPaymentButton paymentId={payment.id} />
+                        <RejectPaymentButton paymentId={payment.id} />
+                      </div>
+                    ) : null}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
     </div>
   );
 }

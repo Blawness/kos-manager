@@ -526,6 +526,8 @@ export type NewInvoiceItem = typeof invoiceItem.$inferInsert;
 
 export type Payment = typeof payment.$inferSelect;
 export type NewPayment = typeof payment.$inferInsert;
+export type PaymentMethod = Payment["method"];
+export type PaymentStatus = Payment["status"];
 
 export type Invitation = typeof invitation.$inferSelect;
 export type NewInvitation = typeof invitation.$inferInsert;

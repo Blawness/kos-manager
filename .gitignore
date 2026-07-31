@@ -20,6 +20,9 @@
 # production
 /build
 
+# uploaded payment proofs (served via the authorized /api/uploads route)
+/uploads
+
 # misc
 .DS_Store
 *.pem

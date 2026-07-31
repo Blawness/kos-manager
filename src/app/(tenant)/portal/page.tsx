@@ -1,22 +1,19 @@
 import type { Metadata } from "next";
 import { InvoiceStatusBadge } from "@/components/invoice-status-badge";
+import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { SignOutButton } from "@/components/sign-out-button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import {
   getActivePlacementForTenant,
   getOrganizationById,
   listInvoicesForTenant,
+  listPaymentsForInvoiceForTenant,
 } from "@/lib/db/queries";
+import type { Payment } from "@/lib/db/schema";
 import type { InvoiceStatus } from "@/lib/invoices/status";
 import { formatRupiah } from "@/lib/money";
+import { paymentMethodLabel } from "@/lib/payments/labels";
 import { requireTenantContext } from "@/lib/tenant-context";
+import { UploadProofButton } from "./payment-upload";
 
 export const metadata: Metadata = {
   title: "Portal penyewa — Kos Manager",
@@ -52,6 +49,22 @@ export default async function PortalPage() {
     getOrganizationById(organizationId),
     listInvoicesForTenant(organizationId, tenantId),
   ]);
+
+  const paymentsByInvoice = new Map<string, Payment[]>(
+    await Promise.all(
+      invoices.map(
+        async (inv) =>
+          [
+            inv.id,
+            await listPaymentsForInvoiceForTenant(
+              organizationId,
+              tenantId,
+              inv.id,
+            ),
+          ] as const,
+      ),
+    ),
+  );
 
   return (
     <main className="mx-auto max-w-3xl p-6">
@@ -141,46 +154,69 @@ export default async function PortalPage() {
             </p>
           </div>
         ) : (
-          <div className="mt-3 border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Periode</TableHead>
-                  <TableHead>Jatuh tempo</TableHead>
-                  <TableHead className="text-right">Jumlah</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="w-0" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {invoices.map((inv) => (
-                  <TableRow key={inv.id}>
-                    <TableCell>
-                      {formatDateId(inv.periodStart)} –{" "}
-                      {formatDateId(inv.periodEnd)}
-                    </TableCell>
-                    <TableCell>{formatDateId(inv.dueDate)}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatRupiah(inv.totalAmount)}
-                    </TableCell>
-                    <TableCell>
+          <div className="mt-3 grid gap-4">
+            {invoices.map((inv) => {
+              const payments = paymentsByInvoice.get(inv.id) ?? [];
+              return (
+                <div key={inv.id} className="border p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="font-medium">
+                        {formatDateId(inv.periodStart)} –{" "}
+                        {formatDateId(inv.periodEnd)}
+                      </p>
+                      <p className="mt-0.5 text-sm text-muted-foreground">
+                        Jatuh tempo {formatDateId(inv.dueDate)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-mono tabular-nums">
+                        {formatRupiah(inv.totalAmount)}
+                      </p>
                       <InvoiceStatusBadge
                         status={inv.status as InvoiceStatus}
+                        className="mt-1"
                       />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {/* Upload bukti transfer = Phase 3.5. */}
-                      <span
-                        className="text-xs text-muted-foreground"
-                        title="Tersedia pada pembaruan berikutnya"
-                      >
-                        Unggah bukti (segera)
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                    </div>
+                  </div>
+
+                  {payments.length > 0 ? (
+                    <ul className="mt-3 grid gap-2 border-t pt-3">
+                      {payments.map((p) => (
+                        <li
+                          key={p.id}
+                          className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                        >
+                          <span className="flex items-center gap-2">
+                            <span className="font-mono tabular-nums">
+                              {formatRupiah(p.amount)}
+                            </span>
+                            <span className="text-muted-foreground">
+                              {formatDateId(p.paidAt)} ·{" "}
+                              {paymentMethodLabel(p.method)}
+                            </span>
+                          </span>
+                          <span className="flex flex-col items-end gap-0.5">
+                            <PaymentStatusBadge status={p.status} />
+                            {p.status === "rejected" && p.rejectionReason ? (
+                              <span className="text-xs text-muted-foreground">
+                                {p.rejectionReason}
+                              </span>
+                            ) : null}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+
+                  {inv.status !== "paid" ? (
+                    <div className="mt-3 flex justify-end">
+                      <UploadProofButton invoiceId={inv.id} />
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         )}
       </section>

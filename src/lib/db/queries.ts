@@ -1,4 +1,5 @@
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import {
   type Invitation,
@@ -9,7 +10,9 @@ import {
   invoiceItem,
   type Organization,
   organization,
+  type Payment,
   type Property,
+  payment,
   property,
   type Room,
   room,
@@ -17,7 +20,13 @@ import {
   type Tenant,
   tenancy,
   tenant,
+  user,
 } from "@/lib/db/schema";
+
+/** A Drizzle executor: the base `db` handle or an open transaction. */
+type DbExecutor =
+  | typeof db
+  | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Tenant-isolation data layer.
@@ -590,6 +599,157 @@ export async function getLatestInvitationForTenant(
     .limit(1);
   return rows[0] ?? null;
 }
+
+// ---------------------------------------------------------------------------
+// Payment reads (audit trail; scoped to an organization or a tenant)
+// ---------------------------------------------------------------------------
+
+export type PaymentWithActors = {
+  payment: Payment;
+  /** Name of the user who recorded the payment (owner or tenant). */
+  recordedByName: string | null;
+  /** Name of the owner who confirmed/rejected it, or null when still pending. */
+  confirmedByName: string | null;
+};
+
+/**
+ * All payments for an invoice within the org, newest first, with the names of
+ * the users who recorded and confirmed each one — the owner's audit view.
+ * Scoped by BOTH invoiceId and organizationId so it can never read another
+ * org's payments.
+ */
+export function listPaymentsForInvoiceForOrg(
+  organizationId: string,
+  invoiceId: string,
+): Promise<PaymentWithActors[]> {
+  const recordedBy = alias(user, "recorded_by");
+  const confirmedBy = alias(user, "confirmed_by");
+  return db
+    .select({
+      payment,
+      recordedByName: recordedBy.name,
+      confirmedByName: confirmedBy.name,
+    })
+    .from(payment)
+    .leftJoin(recordedBy, eq(payment.recordedByUserId, recordedBy.id))
+    .leftJoin(confirmedBy, eq(payment.confirmedByUserId, confirmedBy.id))
+    .where(
+      and(
+        eq(payment.organizationId, organizationId),
+        eq(payment.invoiceId, invoiceId),
+      ),
+    )
+    .orderBy(desc(payment.createdAt));
+}
+
+/**
+ * All payments for an invoice that belongs to the given tenant, newest first.
+ * Joins invoice → tenancy so a tenant can only ever see payments on their OWN
+ * invoices, even within their own org. Returns `[]` when the invoice is not
+ * theirs.
+ */
+export async function listPaymentsForInvoiceForTenant(
+  organizationId: string,
+  tenantId: string,
+  invoiceId: string,
+): Promise<Payment[]> {
+  const rows = await db
+    .select({ payment })
+    .from(payment)
+    .innerJoin(invoice, eq(payment.invoiceId, invoice.id))
+    .innerJoin(tenancy, eq(invoice.tenancyId, tenancy.id))
+    .where(
+      and(
+        eq(payment.invoiceId, invoiceId),
+        eq(payment.organizationId, organizationId),
+        eq(tenancy.tenantId, tenantId),
+      ),
+    )
+    .orderBy(desc(payment.createdAt));
+  return rows.map((r) => r.payment);
+}
+
+/**
+ * A single payment only if it belongs to the given organization. Returns null
+ * otherwise (caller maps null → 404/403). Ownership guard for confirm/reject.
+ */
+export async function getPaymentByIdForOrg(
+  organizationId: string,
+  paymentId: string,
+): Promise<Payment | null> {
+  const rows = await db
+    .select()
+    .from(payment)
+    .where(
+      and(
+        eq(payment.id, paymentId),
+        eq(payment.organizationId, organizationId),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/**
+ * SUM of an invoice's CONFIRMED payments (integer rupiah). Pass an executor to
+ * read inside a transaction. This is the only amount that counts toward `paid`.
+ */
+export async function sumConfirmedPaymentsForInvoice(
+  invoiceId: string,
+  exec: DbExecutor = db,
+): Promise<number> {
+  const [{ total }] = await exec
+    .select({
+      total: sql<number>`coalesce(sum(${payment.amount}), 0)::int`,
+    })
+    .from(payment)
+    .where(
+      and(eq(payment.invoiceId, invoiceId), eq(payment.status, "confirmed")),
+    );
+  return total;
+}
+
+export type PendingProof = {
+  payment: Payment;
+  tenantFullName: string;
+  roomLabel: string;
+  propertyName: string;
+  invoicePeriodStart: string;
+};
+
+/**
+ * All `pending` payment proofs across the org, oldest first (so the owner works
+ * through the queue in order) — feeds the "menunggu konfirmasi" dashboard.
+ */
+export function listPendingProofsForOrg(
+  organizationId: string,
+): Promise<PendingProof[]> {
+  return db
+    .select({
+      payment,
+      tenantFullName: tenant.fullName,
+      roomLabel: room.label,
+      propertyName: property.name,
+      invoicePeriodStart: invoice.periodStart,
+    })
+    .from(payment)
+    .innerJoin(invoice, eq(payment.invoiceId, invoice.id))
+    .innerJoin(tenancy, eq(invoice.tenancyId, tenancy.id))
+    .innerJoin(tenant, eq(tenancy.tenantId, tenant.id))
+    .innerJoin(room, eq(tenancy.roomId, room.id))
+    .innerJoin(property, eq(room.propertyId, property.id))
+    .where(
+      and(
+        eq(payment.organizationId, organizationId),
+        eq(payment.status, "pending"),
+      ),
+    )
+    .orderBy(payment.createdAt);
+}
+
+// ---------------------------------------------------------------------------
+// Invitation reads
+// ---------------------------------------------------------------------------
 
 export type InvitationForAcceptance = {
   invitation: Invitation;
