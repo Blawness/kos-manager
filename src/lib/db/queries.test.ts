@@ -16,6 +16,7 @@ import {
   getRoomLabelsForProperty,
   getRoomsForOrg,
   getRoomsForProperty,
+  listInvoicesForTenant,
 } from "@/lib/db/queries";
 import {
   account,
@@ -265,6 +266,22 @@ describe("tenant access guard", () => {
   it("getInvoicesForTenant returns only that tenant's invoices", async () => {
     const rows = await getInvoicesForTenant(A.orgId, A.tenantId);
     expect(rows.map((r) => r.id)).toEqual([A.invoiceId]);
+  });
+
+  it("listInvoicesForTenant returns only that tenant's invoices", async () => {
+    const rows = await listInvoicesForTenant(A.orgId, A.tenantId);
+    expect(rows.map((r) => r.id)).toEqual([A.invoiceId]);
+    expect(rows.every((r) => r.organizationId === A.orgId)).toBe(true);
+  });
+
+  it("listInvoicesForTenant refuses another org's tenant (empty)", async () => {
+    // Tenant B belongs to org B; asking within org A must return nothing even
+    // when passing B's tenant id.
+    const leaked = await listInvoicesForTenant(A.orgId, B.tenantId);
+    expect(leaked).toEqual([]);
+    // And B's own invoice is never visible through A's scope.
+    const scopedToA = await listInvoicesForTenant(A.orgId, A.tenantId);
+    expect(scopedToA.map((r) => r.id)).not.toContain(B.invoiceId);
   });
 
   it("getInvoiceByIdForTenant returns the tenant's own invoice", async () => {

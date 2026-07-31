@@ -344,7 +344,13 @@ export const invitation = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("invitation_organization_id_idx").on(t.organizationId)],
+  (t) => [
+    index("invitation_organization_id_idx").on(t.organizationId),
+    // Token stores a SHA-256 hash; it must be unique and is the lookup key on
+    // acceptance, so a unique index doubles as the acceptance-path index.
+    unique("invitation_token_unique").on(t.token),
+    index("invitation_tenant_id_idx").on(t.tenantId),
+  ],
 );
 
 // ---------------------------------------------------------------------------

@@ -55,7 +55,7 @@ export const ownerActionClient = actionClient.use(async ({ next }) => {
   }
 
   const [org] = await db
-    .select({ id: organization.id })
+    .select({ id: organization.id, name: organization.name })
     .from(organization)
     .where(eq(organization.ownerUserId, user.id))
     .limit(1);
@@ -68,6 +68,7 @@ export const ownerActionClient = actionClient.use(async ({ next }) => {
     ctx: {
       userId: user.id,
       organizationId: org.id,
+      organizationName: org.name,
     },
   });
 });

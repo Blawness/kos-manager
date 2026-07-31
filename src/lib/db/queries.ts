@@ -1,8 +1,12 @@
 import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
+  type Invitation,
   type Invoice,
+  invitation,
   invoice,
+  type Organization,
+  organization,
   type Property,
   property,
   type Room,
@@ -399,4 +403,152 @@ export async function getInvoiceByIdForTenant(
     )
     .limit(1);
   return rows[0]?.invoice ?? null;
+}
+
+/**
+ * Lists all invoices belonging to a tenant within an organization, newest
+ * period first. Same isolation guarantee as {@link getInvoicesForTenant}
+ * (invoice → tenancy join scoped to the tenant), used by the tenant portal.
+ */
+export async function listInvoicesForTenant(
+  organizationId: string,
+  tenantId: string,
+): Promise<Invoice[]> {
+  const rows = await db
+    .select()
+    .from(invoice)
+    .innerJoin(tenancy, eq(invoice.tenancyId, tenancy.id))
+    .where(
+      and(
+        eq(invoice.organizationId, organizationId),
+        eq(tenancy.tenantId, tenantId),
+      ),
+    )
+    .orderBy(desc(invoice.periodStart));
+  return rows.map((r) => r.invoice);
+}
+
+export type TenantPlacement = {
+  tenancy: Tenancy;
+  room: Room;
+  property: Property;
+};
+
+/**
+ * The tenant's currently active placement (tenancy + room + property) within
+ * their organization, or null when they have no active tenancy. Scoped to the
+ * session tenant so no cross-tenant data can leak.
+ */
+export async function getActivePlacementForTenant(
+  organizationId: string,
+  tenantId: string,
+): Promise<TenantPlacement | null> {
+  const rows = await db
+    .select({ tenancy, room, property })
+    .from(tenancy)
+    .innerJoin(room, eq(tenancy.roomId, room.id))
+    .innerJoin(property, eq(room.propertyId, property.id))
+    .where(
+      and(
+        eq(tenancy.organizationId, organizationId),
+        eq(tenancy.tenantId, tenantId),
+        eq(tenancy.status, "active"),
+      ),
+    )
+    .orderBy(desc(tenancy.startDate))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** The organization row by id, or null. Used to show owner/contact info. */
+export async function getOrganizationById(
+  organizationId: string,
+): Promise<Organization | null> {
+  const rows = await db
+    .select()
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Invitation reads
+// ---------------------------------------------------------------------------
+
+/** All invitations for an org, newest first. Used to derive per-tenant status. */
+export function listInvitationsForOrg(
+  organizationId: string,
+): Promise<Invitation[]> {
+  return db
+    .select()
+    .from(invitation)
+    .where(eq(invitation.organizationId, organizationId))
+    .orderBy(desc(invitation.createdAt));
+}
+
+/**
+ * A tenant's most recent invitation within the org, or null. Used to guard
+ * revoke/resend against a specific tenant.
+ */
+export async function getLatestInvitationForTenant(
+  organizationId: string,
+  tenantId: string,
+): Promise<Invitation | null> {
+  const rows = await db
+    .select()
+    .from(invitation)
+    .where(
+      and(
+        eq(invitation.organizationId, organizationId),
+        eq(invitation.tenantId, tenantId),
+      ),
+    )
+    .orderBy(desc(invitation.createdAt))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export type InvitationForAcceptance = {
+  invitation: Invitation;
+  organizationName: string;
+  tenantFullName: string;
+  roomLabel: string | null;
+  propertyName: string | null;
+};
+
+/**
+ * Looks up an invitation by its (hashed) token for the PUBLIC acceptance page,
+ * joined with the org name, tenant name, and the tenant's active room/property
+ * (if any). The token hash is the authorization key here — there is no session.
+ * Returns null when no invitation matches the hash.
+ */
+export async function getInvitationForAcceptanceByTokenHash(
+  tokenHash: string,
+): Promise<InvitationForAcceptance | null> {
+  const rows = await db
+    .select({ invitation, organizationName: organization.name, tenant })
+    .from(invitation)
+    .innerJoin(organization, eq(invitation.organizationId, organization.id))
+    .innerJoin(tenant, eq(invitation.tenantId, tenant.id))
+    .where(eq(invitation.token, tokenHash))
+    .limit(1);
+
+  const row = rows[0];
+  if (!row) {
+    return null;
+  }
+
+  const placement = await getActivePlacementForTenant(
+    row.invitation.organizationId,
+    row.invitation.tenantId,
+  );
+
+  return {
+    invitation: row.invitation,
+    organizationName: row.organizationName,
+    tenantFullName: row.tenant.fullName,
+    roomLabel: placement?.room.label ?? null,
+    propertyName: placement?.property.name ?? null,
+  };
 }
