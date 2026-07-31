@@ -80,6 +80,14 @@ export async function GET(
     return notFound();
   }
 
+  // External-storage adapters (UploadThing, R2, S3) host the bytes on a CDN
+  // and return a redirect URL after the auth check. We 302 instead of proxying
+  // the bytes so UploadThing's edge cache can serve the file.
+  const redirectUrl = storage.getProofRedirectUrl?.(key);
+  if (redirectUrl) {
+    return NextResponse.redirect(redirectUrl, { status: 302 });
+  }
+
   const proof = await storage.getProof(key);
   if (!proof) {
     return notFound();

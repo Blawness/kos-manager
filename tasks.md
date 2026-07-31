@@ -96,10 +96,10 @@ Breakdown eksekusi untuk Claude Code. Kerjakan per fase, urut — tiap fase puny
 - [ ] ⚠️ **Jangan deploy publik sebelum harga final** — lihat Open Decisions
 
 ## Phase 4 — Integrasi Eksternal  *(paralel dengan 3.3/3.5 setelah Open Decisions diputuskan)*
-- [ ] Transactional email untuk undangan (kandidat: Resend + React Email)
-- [ ] File storage untuk bukti transfer (kandidat: UploadThing atau Cloudflare R2)
-- [ ] Scheduler penerbitan tagihan (kandidat: Vercel Cron)
-- [ ] **Tidak ada payment gateway di v1** — Midtrans/Xendit hanya kalau scope v1 di-override eksplisit
+- [x] Transactional email untuk undangan — **Resend + React Email**, adapter dipilih otomatis saat `RESEND_API_KEY` ada, fallback ke console adapter
+- [x] File storage untuk bukti transfer — **UploadThing** (UTApi langsung, bukan file router), adapter dipilih saat `UPLOADTHING_TOKEN` ada, fallback ke filesystem lokal
+- [x] Scheduler penerbitan tagihan — **Vercel Cron** (`vercel.json`), schedule `0 17 * * *` (00:00 Jakarta tiap hari; generate jalan hanya di tgl 1, idempotent)
+- [x] **Tidak ada payment gateway di v1** — Midtrans/Xendit hanya kalau scope v1 di-override eksplisit
 
 ## Phase 5 — Polish
 - [x] Loading / empty / error states (loading.tsx + error.tsx untuk setiap route owner/tenant, not-found global)

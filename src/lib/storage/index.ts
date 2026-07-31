@@ -3,7 +3,7 @@
  *
  * The rest of the app depends only on this interface and the default
  * {@link storage} instance, so swapping the local-filesystem adapter for an
- * external provider (UploadThing / S3 / R2) later is a one-line change here.
+ * external provider (UploadThing / S3 / R2) is a one-line change here.
  *
  * Keys are opaque, forward-slash-separated relative paths. They are also the
  * `[...key]` segments served by the authorized route handler at
@@ -11,6 +11,11 @@
  * adapter, so the adapter must never be reachable without going through that
  * route.
  */
+
+import { env } from "@/env";
+
+import { LocalStorageAdapter } from "./local-adapter";
+import { UploadThingStorageAdapter } from "./uploadthing-adapter";
 
 export type SaveProofArgs = {
   file: File;
@@ -37,11 +42,20 @@ export interface StorageAdapter {
   saveProof(args: SaveProofArgs): Promise<SaveProofResult>;
   /** Reads a stored proof by key, or `null` when it does not exist. */
   getProof(key: string): Promise<ProofFile | null>;
+  /**
+   * If the adapter hosts bytes on an external CDN, returns a redirect URL the
+   * serving route can 302 to after the auth check. Adapters that store bytes
+   * locally return `null` and rely on `getProof` instead.
+   */
+  getProofRedirectUrl?(key: string): string | null;
 }
 
-import { LocalStorageAdapter } from "./local-adapter";
-
 /**
- * The active storage adapter. Swap this single assignment to change providers.
+ * The active storage adapter. Picked once at module load: UploadThing when
+ * `UPLOADTHING_TOKEN` is set, otherwise the local filesystem adapter (suitable
+ * for self-hosted deployments and dev). Re-import this module after changing
+ * the env to re-evaluate the selection.
  */
-export const storage: StorageAdapter = new LocalStorageAdapter();
+export const storage: StorageAdapter = env.UPLOADTHING_TOKEN
+  ? new UploadThingStorageAdapter()
+  : new LocalStorageAdapter();
