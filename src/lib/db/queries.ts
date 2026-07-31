@@ -1,4 +1,4 @@
-import { and, count, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   type Invoice,
@@ -7,7 +7,10 @@ import {
   property,
   type Room,
   room,
+  type Tenancy,
+  type Tenant,
   tenancy,
+  tenant,
 } from "@/lib/db/schema";
 
 /**
@@ -160,6 +163,163 @@ export async function countActiveTenanciesForRoom(
       ),
     );
   return row?.value ?? 0;
+}
+
+// ---------------------------------------------------------------------------
+// Tenant / tenancy reads (scoped to an organization)
+// ---------------------------------------------------------------------------
+
+/** All tenants in the org, newest first. */
+export function listTenantsForOrg(organizationId: string): Promise<Tenant[]> {
+  return db
+    .select()
+    .from(tenant)
+    .where(eq(tenant.organizationId, organizationId))
+    .orderBy(desc(tenant.createdAt));
+}
+
+/**
+ * Returns a single tenant only if it belongs to the given organization.
+ * Returns null otherwise (caller maps null → 404/403). Ownership guard.
+ */
+export async function getTenantByIdForOrg(
+  organizationId: string,
+  tenantId: string,
+): Promise<Tenant | null> {
+  const rows = await db
+    .select()
+    .from(tenant)
+    .where(
+      and(eq(tenant.id, tenantId), eq(tenant.organizationId, organizationId)),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export type VacantRoomOption = {
+  id: string;
+  label: string;
+  monthlyRent: number;
+  propertyId: string;
+  propertyName: string;
+};
+
+/** Vacant rooms across the org, with their property name — for placement UI. */
+export function listVacantRoomsForOrg(
+  organizationId: string,
+): Promise<VacantRoomOption[]> {
+  return db
+    .select({
+      id: room.id,
+      label: room.label,
+      monthlyRent: room.monthlyRent,
+      propertyId: property.id,
+      propertyName: property.name,
+    })
+    .from(room)
+    .innerJoin(property, eq(room.propertyId, property.id))
+    .where(
+      and(eq(room.organizationId, organizationId), eq(room.status, "vacant")),
+    )
+    .orderBy(property.name, room.label);
+}
+
+export type TenancyWithRelations = {
+  tenancy: Tenancy;
+  room: Room;
+  tenant: Tenant;
+  property: Property;
+};
+
+/** All tenancies (active + ended) in the org, joined with room + tenant + property. */
+export async function listTenanciesForOrg(
+  organizationId: string,
+): Promise<TenancyWithRelations[]> {
+  return db
+    .select({ tenancy, room, tenant, property })
+    .from(tenancy)
+    .innerJoin(room, eq(tenancy.roomId, room.id))
+    .innerJoin(tenant, eq(tenancy.tenantId, tenant.id))
+    .innerJoin(property, eq(room.propertyId, property.id))
+    .where(eq(tenancy.organizationId, organizationId))
+    .orderBy(desc(tenancy.startDate));
+}
+
+/**
+ * The single active tenancy for a room within the org, or null. Enforces the
+ * "one active tenancy per room" invariant at the read layer.
+ */
+export async function getActiveTenancyForRoom(
+  organizationId: string,
+  roomId: string,
+): Promise<Tenancy | null> {
+  const rows = await db
+    .select()
+    .from(tenancy)
+    .where(
+      and(
+        eq(tenancy.organizationId, organizationId),
+        eq(tenancy.roomId, roomId),
+        eq(tenancy.status, "active"),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/**
+ * Returns a single tenancy only if it belongs to the given organization.
+ * Returns null otherwise (caller maps null → 404/403). Ownership guard.
+ */
+export async function getTenancyByIdForOrg(
+  organizationId: string,
+  tenancyId: string,
+): Promise<Tenancy | null> {
+  const rows = await db
+    .select()
+    .from(tenancy)
+    .where(
+      and(
+        eq(tenancy.id, tenancyId),
+        eq(tenancy.organizationId, organizationId),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export type ActiveTenancyForRoom = {
+  roomId: string;
+  tenancyId: string;
+  tenantId: string;
+  tenantFullName: string;
+};
+
+/**
+ * Active tenancies for every room of a property (org-scoped), carrying the
+ * active tenant's name — used to label occupied rooms in the detail grid.
+ */
+export function getActiveTenanciesForProperty(
+  organizationId: string,
+  propertyId: string,
+): Promise<ActiveTenancyForRoom[]> {
+  return db
+    .select({
+      roomId: tenancy.roomId,
+      tenancyId: tenancy.id,
+      tenantId: tenant.id,
+      tenantFullName: tenant.fullName,
+    })
+    .from(tenancy)
+    .innerJoin(room, eq(tenancy.roomId, room.id))
+    .innerJoin(tenant, eq(tenancy.tenantId, tenant.id))
+    .where(
+      and(
+        eq(tenancy.organizationId, organizationId),
+        eq(tenancy.status, "active"),
+        eq(room.propertyId, propertyId),
+      ),
+    );
 }
 
 export function getInvoicesForOrg(organizationId: string): Promise<Invoice[]> {
