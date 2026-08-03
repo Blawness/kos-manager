@@ -18,6 +18,20 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
+### Dev auto-login
+
+When running on `localhost` / `127.0.0.1` / `[::1]` in development, owner
+routes (`/dashboard`, `/invoices`, `/tenants`, `/properties`, `/settings`)
+auto-sign you in as the seed dev owner (`owner@dev.local`). No clicks, no
+copy-paste — just open the URL and you're in.
+
+The proxy (`src/proxy.ts`) is a no-op unless every safety check passes:
+`NODE_ENV=development` + no `VERCEL` env + loopback host. Production
+deploys, even preview deploys, never trigger it. To disable locally, set
+`DEV_AUTO_LOGIN=false` in `.env`.
+
+Requires the dev owner to exist (run `pnpm db:seed` if not).
+
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
 ## Learn More

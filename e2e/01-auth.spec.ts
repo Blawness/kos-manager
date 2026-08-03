@@ -9,10 +9,9 @@ test.describe("Auth flows", () => {
 		await expect(page.locator("h1").first()).toBeVisible();
 	});
 
-	test("owner routes redirect unauthenticated visitors to /sign-in", async ({ page }) => {
-		await page.goto("/dashboard");
-		await expect(page).toHaveURL(/\/sign-in/);
-	});
+	// Note: in dev mode, owner routes are auto-signed in via `src/proxy.ts`.
+	// The equivalent "redirect unauthenticated visitors" assertion lives in
+	// e2e/06-dev-auto-login.spec.ts (which verifies the proxy behavior).
 
 	test("sign-up creates an owner and lands on /dashboard", async ({ page }) => {
 		const owner = await signUpNewOwner(page);
