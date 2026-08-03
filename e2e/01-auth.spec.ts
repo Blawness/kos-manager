@@ -1,0 +1,43 @@
+import { expect, test } from "@playwright/test";
+import { signInAsOwner, signUpNewOwner } from "./helpers";
+
+test.describe("Auth flows", () => {
+	test("marketing landing page is publicly accessible", async ({ page }) => {
+		await page.goto("/");
+		// The landing page exists and renders without redirecting to sign-in.
+		await expect(page).toHaveURL(/\/$/);
+		await expect(page.locator("h1").first()).toBeVisible();
+	});
+
+	test("owner routes redirect unauthenticated visitors to /sign-in", async ({ page }) => {
+		await page.goto("/dashboard");
+		await expect(page).toHaveURL(/\/sign-in/);
+	});
+
+	test("sign-up creates an owner and lands on /dashboard", async ({ page }) => {
+		const owner = await signUpNewOwner(page);
+		// The owner chrome should greet them by their name.
+		await expect(page.getByText(owner.name)).toBeVisible();
+		// The dashboard heading is rendered.
+		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	});
+
+	test("sign-in with dev seed owner lands on /dashboard", async ({ page }) => {
+		await signInAsOwner(page);
+		await expect(page).toHaveURL(/\/dashboard/);
+		// Sign-out button is visible (only shown when authed).
+		await expect(page.getByRole("button", { name: /keluar/i })).toBeVisible();
+	});
+
+	test("sign-in rejects wrong password and stays on /sign-in", async ({ page }) => {
+		await page.goto("/sign-in");
+		await page.getByLabel("Email").fill("owner@dev.local");
+		await page.getByLabel("Kata sandi").fill("definitely-wrong");
+		await page.getByRole("button", { name: "Masuk" }).click();
+		// Better Auth error message is rendered; we stay on /sign-in.
+		await expect(page).toHaveURL(/\/sign-in/);
+		// The form's own alert is the one with "salah" text. Scope to the form
+		// to avoid matching Next.js's route announcer (also role=alert).
+		await expect(page.getByRole("alert").filter({ hasText: /salah|invalid/i })).toBeVisible();
+	});
+});

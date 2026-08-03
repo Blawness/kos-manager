@@ -7,7 +7,14 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!public", "!drizzle/migrations"]
+    "includes": [
+      "**",
+      "!public",
+      "!drizzle/migrations",
+      "!e2e",
+      "!playwright-report",
+      "!test-results"
+    ]
   },
   "css": {
     "parser": {
