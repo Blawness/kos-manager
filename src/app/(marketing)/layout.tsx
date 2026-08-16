@@ -18,6 +18,15 @@ export const metadata: Metadata = {
       "Aplikasi untuk pemilik kos: data kamar, tagihan otomatis tiap bulan, dan daftar tunggakan yang selalu terlihat.",
     type: "website",
     locale: "id_ID",
+    siteName: "Kos Manager",
+  },
+  // Gambarnya sendiri datang dari berkas `opengraph-image.tsx` dan
+  // `twitter-image.tsx` di segmen ini — Next yang menyisipkan tag-nya.
+  twitter: {
+    card: "summary_large_image",
+    title: "Kos Manager — kelola tagihan kos tanpa buku tulis",
+    description:
+      "Aplikasi untuk pemilik kos: data kamar, tagihan otomatis tiap bulan, dan daftar tunggakan yang selalu terlihat.",
   },
 };
 

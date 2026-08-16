@@ -291,30 +291,50 @@ export default function LandingPage() {
             </p>
           </Reveal>
 
-          <div className="mt-10 grid gap-4 sm:grid-cols-2">
+          {/*
+            Daftar bergaris atas, bukan kartu: bagian ini diapit oleh kartu
+            pratinjau di atasnya dan kartu harga di bawahnya, jadi tekstur
+            "kartu" ketiganya akan saling meredam. Garis tipis membuat empat
+            fitur terbaca sebagai satu baris kolom yang setara.
+          */}
+          <ul className="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2 md:grid-cols-4">
             {FEATURES.map((feature, index) => {
               const Icon = feature.icon;
               return (
-                <Reveal key={feature.title} delay={index * 90}>
-                  <div className="group relative h-full overflow-hidden rounded-xl border bg-card p-6 transition-all duration-300 hover:-translate-y-1 hover:border-mint-500/40 hover:shadow-[0_18px_40px_-24px_color-mix(in_oklch,var(--color-mint-700)_60%,transparent)]">
-                    <div
-                      aria-hidden="true"
-                      className="absolute -top-16 -right-16 size-40 rounded-full bg-mint-400/0 blur-2xl transition-colors duration-500 group-hover:bg-mint-400/20"
-                    />
-                    <span className="relative inline-flex size-10 items-center justify-center rounded-lg bg-mint-50 text-mint-700 transition-transform duration-300 group-hover:scale-105 dark:bg-mint-500/10 dark:text-mint-300">
-                      <Icon aria-hidden className="size-5" />
-                    </span>
-                    <h3 className="relative mt-4 font-semibold tracking-tight">
-                      {feature.title}
-                    </h3>
-                    <p className="relative mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                      {feature.body}
-                    </p>
+                <Reveal
+                  key={feature.title}
+                  as="li"
+                  delay={index * 90}
+                  className="group list-none"
+                >
+                  {/* Garis dasar + garis mint yang menyapu saat disorot. */}
+                  <div
+                    aria-hidden="true"
+                    className="relative h-px w-full overflow-hidden bg-border"
+                  >
+                    <span className="absolute inset-y-0 left-0 w-full origin-left scale-x-0 bg-mint-500 transition-transform duration-500 ease-out group-hover:scale-x-100" />
                   </div>
+
+                  <p className="mt-5 flex items-center gap-2.5">
+                    <Icon
+                      aria-hidden
+                      className="size-4 shrink-0 text-mint-700 transition-transform duration-300 group-hover:-translate-y-0.5 dark:text-mint-300"
+                    />
+                    <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                  </p>
+
+                  <h3 className="mt-3 font-semibold tracking-tight">
+                    {feature.title}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                    {feature.body}
+                  </p>
                 </Reveal>
               );
             })}
-          </div>
+          </ul>
         </section>
 
         {/* ---------------------------------------------------------------- */}

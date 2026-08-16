@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { InvoiceStatusBadge } from "@/components/invoice-status-badge";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { SignOutButton } from "@/components/sign-out-button";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   getActivePlacementForTenant,
   getOrganizationById,
@@ -56,7 +57,10 @@ export default async function PortalPage() {
             Selamat datang, {userName}.
           </p>
         </div>
-        <SignOutButton />
+        <div className="flex shrink-0 items-center gap-2">
+          <ThemeToggle />
+          <SignOutButton />
+        </div>
       </div>
 
       {/* Room + owner contact */}
