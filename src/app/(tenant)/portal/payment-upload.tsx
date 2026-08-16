@@ -30,10 +30,14 @@ import {
  */
 function UploadProofDialog({
   invoiceId,
+  paymentInstructions,
   open,
   onOpenChange,
 }: {
   invoiceId: string;
+  /** Instruksi transfer pemilik, diulang di sini supaya nomor rekening ada di
+   *  depan mata saat penyewa berpindah ke aplikasi bank. */
+  paymentInstructions: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -73,7 +77,7 @@ function UploadProofDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-none">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Unggah bukti transfer</DialogTitle>
           <DialogDescription>
@@ -81,6 +85,17 @@ function UploadProofDialog({
             atau PDF, maks 5 MB). Pemilik akan mengonfirmasi.
           </DialogDescription>
         </DialogHeader>
+
+        {paymentInstructions ? (
+          <div className="rounded-lg bg-muted/50 px-3 py-2.5">
+            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Cara membayar
+            </p>
+            <p className="mt-1 text-sm leading-relaxed whitespace-pre-line">
+              {paymentInstructions}
+            </p>
+          </div>
+        ) : null}
 
         <form onSubmit={onSubmit} className="grid gap-4">
           {error ? (
@@ -146,21 +161,33 @@ function UploadProofDialog({
   );
 }
 
-export function UploadProofButton({ invoiceId }: { invoiceId: string }) {
+export function UploadProofButton({
+  invoiceId,
+  paymentInstructions = null,
+  size = "sm",
+}: {
+  invoiceId: string;
+  paymentInstructions?: string | null;
+  /** `lg` untuk tagihan unggulan (aksi utama halaman), `sm` di daftar riwayat. */
+  size?: "sm" | "lg";
+}) {
   const [open, setOpen] = useState(false);
+  const isPrimary = size === "lg";
   return (
     <>
       <Button
         type="button"
-        variant="outline"
-        size="sm"
+        variant={isPrimary ? "default" : "outline"}
+        size={isPrimary ? "lg" : "sm"}
+        className={isPrimary ? "w-full sm:w-auto" : undefined}
         onClick={() => setOpen(true)}
       >
-        <Upload /> Unggah bukti
+        <Upload /> Unggah bukti transfer
       </Button>
       {open ? (
         <UploadProofDialog
           invoiceId={invoiceId}
+          paymentInstructions={paymentInstructions}
           open={open}
           onOpenChange={setOpen}
         />
