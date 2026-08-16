@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { OwnerMobileNav } from "@/components/owner-mobile-nav";
 import { OwnerNav } from "@/components/owner-nav";
 import { SignOutButton } from "@/components/sign-out-button";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Toaster } from "@/components/ui/sonner";
 import { auth } from "@/lib/auth";
 
@@ -60,6 +61,7 @@ export default async function OwnerLayout({
             <span className="hidden text-sm text-muted-foreground sm:inline">
               {name}
             </span>
+            <ThemeToggle />
             <SignOutButton />
           </div>
         </header>

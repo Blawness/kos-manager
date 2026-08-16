@@ -51,13 +51,14 @@ test("tenant can accept an invitation and access the portal", async ({ page }) =
 	await page.getByRole("button", { name: /Aktifkan akun/i }).click();
 	await page.waitForURL(/\/portal/);
 
-	// 4) Portal renders the tenant's placement + at least one invoice card.
-	// The portal page also uses <div> for section titles, so match by text.
-	await expect(page.getByText("Portal penyewa").first()).toBeVisible();
+	// 4) Portal renders the tenant's placement + at least one invoice.
+	// The heading names the tenant's own room (seeded room for Andi is A-01).
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Kamar A-01" }),
+	).toBeVisible();
 	await expect(page.getByText("Andi Pratama").first()).toBeVisible();
-	await expect(page.getByText("Kamar Anda").first()).toBeVisible();
-	// Seeded room for Andi is A-01.
-	await expect(page.getByText("A-01").first()).toBeVisible();
+	// Room details moved below the payment block, but must still be present.
+	await expect(page.getByText("Detail kamar").first()).toBeVisible();
 	// Tenant has at least one current invoice (seed creates one per tenancy).
-	await expect(page.getByText("Tagihan Anda").first()).toBeVisible();
+	await expect(page.getByText("Riwayat tagihan").first()).toBeVisible();
 });
