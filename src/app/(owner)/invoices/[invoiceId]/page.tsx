@@ -144,12 +144,12 @@ export default async function InvoiceDetailPage({
         </div>
       </dl>
 
-      <div className="mt-8 flex items-center justify-between gap-4">
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-lg font-medium">Rincian item</h2>
         <AddItemButton invoiceId={invoice.id} />
       </div>
 
-      <div className="mt-3 border">
+      <div className="mt-3 overflow-hidden rounded-xl border">
         <Table>
           <TableHeader>
             <TableRow>
@@ -176,7 +176,7 @@ export default async function InvoiceDetailPage({
         </Table>
       </div>
 
-      <div className="mt-8 flex items-center justify-between gap-4">
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-medium">Pembayaran</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -199,7 +199,7 @@ export default async function InvoiceDetailPage({
       </div>
 
       {payments.length === 0 ? (
-        <div className="mt-3 border border-dashed p-10 text-center">
+        <div className="mt-3 rounded-xl border border-dashed p-10 text-center">
           <p className="text-sm font-medium">Belum ada pembayaran</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
             Catat pembayaran langsung, atau tunggu penyewa mengunggah bukti
@@ -207,7 +207,7 @@ export default async function InvoiceDetailPage({
           </p>
         </div>
       ) : (
-        <div className="mt-3 border">
+        <div className="mt-3 overflow-hidden rounded-xl border">
           <Table>
             <TableHeader>
               <TableRow>

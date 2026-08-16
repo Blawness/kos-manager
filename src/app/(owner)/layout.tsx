@@ -40,12 +40,18 @@ export default async function OwnerLayout({
 
   return (
     <div className="flex min-h-svh">
-      <aside className="hidden w-56 shrink-0 flex-col border-r md:flex">
+      <aside className="hidden w-56 shrink-0 flex-col border-r bg-sidebar md:flex">
         <div className="flex h-14 items-center border-b px-4">
           <Link
             href="/dashboard"
-            className="text-sm font-semibold tracking-tight"
+            className="flex items-center gap-2 text-sm font-semibold tracking-tight"
           >
+            <span
+              aria-hidden="true"
+              className="grid size-7 place-items-center rounded-lg bg-primary font-mono text-[11px] text-primary-foreground"
+            >
+              KM
+            </span>
             Kos Manager
           </Link>
         </div>
@@ -55,8 +61,16 @@ export default async function OwnerLayout({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between border-b px-4 md:px-6">
-          <span className="text-sm font-semibold md:hidden">Kos Manager</span>
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b bg-background/85 px-4 backdrop-blur-md md:px-6">
+          <span className="flex items-center gap-2 text-sm font-semibold md:hidden">
+            <span
+              aria-hidden="true"
+              className="grid size-7 place-items-center rounded-lg bg-primary font-mono text-[11px] text-primary-foreground"
+            >
+              KM
+            </span>
+            Kos Manager
+          </span>
           <div className="ml-auto flex items-center gap-3">
             <span className="hidden text-sm text-muted-foreground sm:inline">
               {name}

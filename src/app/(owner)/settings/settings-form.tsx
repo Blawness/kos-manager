@@ -187,7 +187,7 @@ export function SettingsForm({
             Pratinjau
           </p>
           {preview ? (
-            <pre className="mt-2 border bg-muted/40 p-3 text-sm whitespace-pre-wrap">
+            <pre className="mt-2 rounded-lg border bg-muted/40 p-3 text-sm whitespace-pre-wrap">
               {preview}
             </pre>
           ) : (

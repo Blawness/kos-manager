@@ -72,7 +72,7 @@ export default async function PropertyDetailPage({
         ) : null}
       </div>
 
-      <div className="mt-8 flex items-end justify-between gap-4">
+      <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-lg font-semibold tracking-tight">Kamar</h2>
         <div className="flex items-center gap-2">
           <BulkCreateRoomsButton propertyId={property.id} />
@@ -81,7 +81,7 @@ export default async function PropertyDetailPage({
       </div>
 
       {rooms.length === 0 ? (
-        <div className="mt-4 border border-dashed p-10 text-center">
+        <div className="mt-4 rounded-xl border border-dashed p-10 text-center">
           <p className="text-sm font-medium">Belum ada kamar</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
             Tambahkan kamar satu per satu, atau buat sekaligus dengan penomoran
@@ -93,7 +93,7 @@ export default async function PropertyDetailPage({
           </div>
         </div>
       ) : (
-        <div className="mt-4 border">
+        <div className="mt-4 overflow-hidden rounded-xl border">
           <Table>
             <TableHeader>
               <TableRow>

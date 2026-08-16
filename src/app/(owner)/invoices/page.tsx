@@ -89,14 +89,17 @@ export default async function InvoicesPage({
 
   return (
     <div className="mx-auto max-w-5xl">
-      <div className="flex items-end justify-between gap-4">
-        <div>
+      {/* `flex-wrap` + `min-w-0`: dua tombol aksi ini bersama-sama lebih lebar
+          dari layar ponsel, dan tanpa pembungkusan mereka mendorong seluruh
+          halaman menggulir horizontal. */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">Tagihan</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Kelola tagihan sewa bulanan dan biaya lainnya untuk penyewa Anda.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <GenerateNowButton />
           <ManualInvoiceButton tenancies={activeTenancyOptions} />
         </div>
@@ -115,10 +118,10 @@ export default async function InvoicesPage({
               href={href}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "border px-3 py-1 text-sm transition-colors",
+                "rounded-full border px-3 py-1 text-sm transition-colors",
                 isActive
-                  ? "border-foreground bg-muted font-medium"
-                  : "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                  ? "border-primary/40 bg-accent font-medium text-accent-foreground"
+                  : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",
               )}
             >
               {filter.label}
@@ -128,7 +131,7 @@ export default async function InvoicesPage({
       </div>
 
       {invoices.length === 0 ? (
-        <div className="mt-6 border border-dashed p-10 text-center">
+        <div className="mt-6 rounded-xl border border-dashed p-10 text-center">
           <p className="text-sm font-medium">Belum ada tagihan</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
             Terbitkan tagihan sewa bulan ini untuk seluruh penyewa aktif, atau
@@ -139,7 +142,7 @@ export default async function InvoicesPage({
           </div>
         </div>
       ) : (
-        <div className="mt-4 border">
+        <div className="mt-4 overflow-hidden rounded-xl border">
           <Table>
             <TableHeader>
               <TableRow>

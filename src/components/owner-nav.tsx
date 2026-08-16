@@ -41,7 +41,7 @@ export function OwnerNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="flex flex-col gap-0.5" aria-label="Navigasi utama">
+    <nav className="flex flex-col gap-0.5 px-2" aria-label="Navigasi utama">
       {OWNER_NAV_ITEMS.map((item) => {
         const Icon = item.icon;
 
@@ -50,7 +50,7 @@ export function OwnerNav() {
             <span
               key={item.href}
               aria-disabled="true"
-              className="flex cursor-not-allowed items-center gap-2.5 border-l-2 border-transparent px-3 py-2 text-sm text-muted-foreground/50"
+              className="flex cursor-not-allowed items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground/50"
               title="Segera hadir"
             >
               <Icon className="size-4" />
@@ -67,13 +67,18 @@ export function OwnerNav() {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-2.5 border-l-2 px-3 py-2 text-sm transition-colors",
+              "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors",
+              // Aktif memakai warna merek, bukan abu netral: ini satu-satunya
+              // penanda posisi di aplikasi, dan `accent` sudah berpasangan
+              // dengan `accent-foreground` di kedua tema.
               active
-                ? "border-foreground bg-muted font-medium text-foreground"
-                : "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                ? "bg-accent font-medium text-accent-foreground"
+                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
             )}
           >
-            <Icon className="size-4" />
+            <Icon
+              className={cn("size-4", active ? "text-primary" : undefined)}
+            />
             {item.label}
           </Link>
         );

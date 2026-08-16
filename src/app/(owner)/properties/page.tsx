@@ -35,7 +35,7 @@ export default async function PropertiesPage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Properti</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -46,7 +46,7 @@ export default async function PropertiesPage() {
       </div>
 
       {sorted.length === 0 ? (
-        <div className="mt-8 border border-dashed p-10 text-center">
+        <div className="mt-8 rounded-xl border border-dashed p-10 text-center">
           <p className="text-sm font-medium">Belum ada properti</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
             Mulai dengan menambahkan properti kos pertama Anda, lalu isi dengan
@@ -57,7 +57,7 @@ export default async function PropertiesPage() {
           </div>
         </div>
       ) : (
-        <div className="mt-6 border">
+        <div className="mt-6 overflow-hidden rounded-xl border">
           <Table>
             <TableHeader>
               <TableRow>

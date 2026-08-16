@@ -93,7 +93,7 @@ export default async function DashboardPage({
         <p className="mt-1 text-sm text-muted-foreground">
           Selamat datang, {userName}.
         </p>
-        <div className="mt-6 border border-dashed p-10 text-center">
+        <div className="mt-6 rounded-xl border border-dashed p-10 text-center">
           <p className="text-sm font-medium">Belum ada kamar</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
             Mulai dengan membuat properti dan menambahkan kamar. Setelah itu
@@ -102,7 +102,7 @@ export default async function DashboardPage({
           <div className="mt-4 flex justify-center">
             <Link
               href="/properties"
-              className="border border-foreground px-3 py-1.5 text-sm font-medium hover:bg-muted"
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-all hover:brightness-110 active:translate-y-px"
             >
               Buat properti
             </Link>
@@ -124,8 +124,8 @@ export default async function DashboardPage({
       </div>
 
       {/* Summary cards */}
-      <div className="mt-6 grid gap-px border bg-border sm:grid-cols-3">
-        <section className="bg-background p-4">
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <section className="rounded-xl border p-4">
           <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             Hunian
           </h2>
@@ -143,7 +143,7 @@ export default async function DashboardPage({
           </p>
         </section>
 
-        <section className="bg-background p-4">
+        <section className="rounded-xl border p-4">
           <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             Belum lunas bulan ini
           </h2>
@@ -155,19 +155,36 @@ export default async function DashboardPage({
           </p>
         </section>
 
-        <section className="bg-background p-4">
+        {/*
+          Satu-satunya kartu yang menuntut tindakan pemilik. Saat ada bukti
+          menunggu, kartu ini diberi bingkai merek supaya menonjol di antara
+          dua kartu informasi di sebelahnya; saat nol, ia ikut tenang.
+        */}
+        <section
+          className={cn(
+            "rounded-xl border p-4 transition-colors",
+            summary.pendingProofCount > 0 &&
+              "border-primary/40 bg-accent/40 dark:bg-accent/20",
+          )}
+        >
           <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             Bukti menunggu konfirmasi
           </h2>
           <p className="mt-2 font-mono text-2xl tabular-nums">
             {summary.pendingProofCount}
           </p>
-          <Link
-            href="/invoices"
-            className="mt-1 inline-block text-sm text-muted-foreground hover:text-foreground hover:underline"
-          >
-            Lihat daftar tagihan →
-          </Link>
+          {summary.pendingProofCount > 0 ? (
+            <Link
+              href="/invoices"
+              className="mt-1 inline-block text-sm font-medium text-primary hover:underline"
+            >
+              Konfirmasi sekarang →
+            </Link>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Tidak ada yang perlu dicek.
+            </p>
+          )}
         </section>
       </div>
 
@@ -215,10 +232,10 @@ export default async function DashboardPage({
               href="/dashboard"
               aria-current={activePropertyId ? undefined : "page"}
               className={cn(
-                "border px-3 py-1 text-sm transition-colors",
+                "rounded-full border px-3 py-1 text-sm transition-colors",
                 activePropertyId
-                  ? "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                  : "border-foreground bg-muted font-medium",
+                  ? "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                  : "border-primary/40 bg-accent font-medium text-accent-foreground",
               )}
             >
               Semua properti
@@ -231,10 +248,10 @@ export default async function DashboardPage({
                   href={`/dashboard?propertyId=${p.id}`}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "border px-3 py-1 text-sm transition-colors",
+                    "rounded-full border px-3 py-1 text-sm transition-colors",
                     isActive
-                      ? "border-foreground bg-muted font-medium"
-                      : "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                      ? "border-primary/40 bg-accent font-medium text-accent-foreground"
+                      : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                   )}
                 >
                   {p.name}
@@ -245,7 +262,7 @@ export default async function DashboardPage({
         ) : null}
 
         {roomGrid.length === 0 ? (
-          <div className="mt-4 border border-dashed p-10 text-center">
+          <div className="mt-4 rounded-xl border border-dashed p-10 text-center">
             <p className="text-sm font-medium">Belum ada kamar</p>
             <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
               Properti ini belum memiliki kamar.
@@ -261,7 +278,7 @@ export default async function DashboardPage({
                   data-status={cell.token}
                   title={`${cell.label} · ${meta.label}`}
                   className={cn(
-                    "flex items-center justify-between border-l-2 border-y border-r px-3 py-2",
+                    "flex items-center justify-between rounded-lg border-y border-r border-l-2 px-3 py-2 transition-colors hover:bg-muted/50",
                     meta.borderClassName,
                   )}
                 >

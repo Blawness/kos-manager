@@ -64,15 +64,15 @@ export function OwnerMobileNav() {
                 className={cn(
                   "flex flex-col items-center justify-center gap-0.5 py-2 text-[0.7rem] transition-colors",
                   active
-                    ? "font-medium text-foreground"
+                    ? "font-medium text-primary"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "h-0.5 w-8 transition-colors",
-                    active ? "bg-foreground" : "bg-transparent",
+                    "h-0.5 w-8 rounded-full transition-colors",
+                    active ? "bg-primary" : "bg-transparent",
                   )}
                 />
                 <Icon className="size-4" />

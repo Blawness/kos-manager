@@ -15,8 +15,13 @@ test.describe("Auth flows", () => {
 
 	test("sign-up creates an owner and lands on /dashboard", async ({ page }) => {
 		const owner = await signUpNewOwner(page);
-		// The owner chrome should greet them by their name.
-		await expect(page.getByText(owner.name)).toBeVisible();
+		// The owner chrome should greet them by their name. Scope this to the
+		// topbar: the dashboard body ALSO greets them ("Selamat datang, …"), so
+		// an unscoped getByText matches two elements and trips strict mode as
+		// soon as both have rendered — a race that made this test flaky.
+		await expect(
+			page.locator("header").getByText(owner.name, { exact: true }),
+		).toBeVisible();
 		// The dashboard heading is rendered.
 		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 	});

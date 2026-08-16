@@ -59,7 +59,7 @@ export function ArrearsList({ rows }: { rows: ArrearsRowView[] }) {
 
   if (rows.length === 0) {
     return (
-      <div className="mt-4 border border-dashed p-10 text-center">
+      <div className="mt-4 rounded-xl border border-dashed p-10 text-center">
         <p className="text-sm font-medium">Tidak ada tunggakan</p>
         <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
           Semua tagihan sudah lunas. Kerja bagus!
@@ -111,7 +111,7 @@ export function ArrearsList({ rows }: { rows: ArrearsRowView[] }) {
         </Button>
       </div>
 
-      <div className="mt-3 border">
+      <div className="mt-3 overflow-hidden rounded-xl border">
         <Table>
           <TableHeader>
             <TableRow>

@@ -15,7 +15,7 @@ export default function DashboardError({
       <h1 className="text-2xl font-semibold tracking-tight">
         Dashboard pemilik
       </h1>
-      <div className="mt-6 border border-dashed p-10 text-center">
+      <div className="mt-6 rounded-xl border border-dashed p-10 text-center">
         <p className="text-sm font-medium">Gagal memuat dashboard</p>
         <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
           Terjadi kesalahan saat mengambil data. Silakan coba lagi.
